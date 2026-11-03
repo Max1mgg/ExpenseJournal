@@ -32,6 +32,7 @@
         <assertj.version>3.26.3</assertj.version>
         <postgresql.version>42.7.7</postgresql.version>
         <tomcat.version>10.1.61</tomcat.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
         <slf4j.version>2.0.17</slf4j.version>
         <logback.version>1.5.18</logback.version>
 
@@ -95,6 +96,12 @@
             <groupId>org.apache.tomcat.embed</groupId>
             <artifactId>tomcat-embed-core</artifactId>
             <version>${tomcat.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
         </dependency>
 
         <!-- test: JUnit 5 (версія береться з junit-bom) -->
