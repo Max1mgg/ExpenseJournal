@@ -64,6 +64,20 @@ class CustomLinkedListTest {
     }
 
     @Test
+    @DisplayName("Moves and removes elements through constant-time internal handles")
+    void supportsInternalHandles() {
+        CustomLinkedList<String> values = new CustomLinkedList<>(4);
+        CustomLinkedList.Handle<String> first = values.addLastAndGetHandle("a");
+        values.add("b");
+        values.moveToLast(first);
+
+        assertThat(values).containsExactly("b", "a");
+        assertThat(values.remove(first)).isEqualTo("a");
+        assertThatThrownBy(() -> values.moveToLast(first))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     @DisplayName("Rejects invalid capacities and indices")
     void validatesCapacityAndIndices() {
         assertThatThrownBy(() -> new CustomLinkedList<>(0))

@@ -56,6 +56,28 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         enforceCapacity();
     }
 
+    Handle<E> addLastAndGetHandle(E element) {
+        Node<E> node = new Node<>(element);
+        Handle<E> handle = new Handle<>(this, node);
+        node.handle = handle;
+        linkLast(node);
+        enforceCapacity();
+        return handle;
+    }
+
+    void moveToLast(Handle<E> handle) {
+        Node<E> node = requireNode(handle);
+        if (node == last) {
+            return;
+        }
+        unlinkLinks(node);
+        linkLastLinks(node);
+    }
+
+    E remove(Handle<E> handle) {
+        return unlink(requireNode(handle));
+    }
+
     public void add(int index, E element) {
         checkPositionIndex(index);
         if (index == size) {
@@ -178,15 +200,20 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
     }
 
     private void linkLast(Node<E> node) {
+        linkLastLinks(node);
+        size++;
+    }
+
+    private void linkLastLinks(Node<E> node) {
         Node<E> oldLast = last;
         node.previous = oldLast;
+        node.next = null;
         last = node;
         if (oldLast == null) {
             first = node;
         } else {
             oldLast.next = node;
         }
-        size++;
     }
 
     private void linkBefore(Node<E> node, Node<E> successor) {
@@ -203,6 +230,19 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
     }
 
     private E unlink(Node<E> node) {
+        unlinkLinks(node);
+        size--;
+        E value = node.value;
+        if (node.handle != null) {
+            node.handle.node = null;
+        }
+        node.value = null;
+        node.previous = null;
+        node.next = null;
+        return value;
+    }
+
+    private void unlinkLinks(Node<E> node) {
         Node<E> predecessor = node.previous;
         Node<E> successor = node.next;
         if (predecessor == null) {
@@ -215,12 +255,14 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         } else {
             successor.previous = predecessor;
         }
-        size--;
-        E value = node.value;
-        node.value = null;
-        node.previous = null;
-        node.next = null;
-        return value;
+    }
+
+    private Node<E> requireNode(Handle<E> handle) {
+        Objects.requireNonNull(handle, "handle");
+        if (handle.owner != this || handle.node == null) {
+            throw new IllegalArgumentException("Handle does not refer to an element in this list");
+        }
+        return handle.node;
     }
 
     private Node<E> nodeAt(int index) {
@@ -254,9 +296,20 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         private E value;
         private Node<E> previous;
         private Node<E> next;
+        private Handle<E> handle;
 
         private Node(E value) {
             this.value = value;
+        }
+    }
+
+    static final class Handle<E> {
+        private final CustomLinkedList<E> owner;
+        private Node<E> node;
+
+        private Handle(CustomLinkedList<E> owner, Node<E> node) {
+            this.owner = owner;
+            this.node = node;
         }
     }
 }

@@ -2,7 +2,7 @@ package ua.expensetracker.structure;
 
 import java.util.Objects;
 
-/** Least-recently-used cache with O(1) average-time lookup and update. */
+/** Least-recently-used cache with O(1) average-time lookup and recency updates. */
 public final class LRUCache<K, V> {
 
     public static final int DEFAULT_CAPACITY = 5;
@@ -30,8 +30,7 @@ public final class LRUCache<K, V> {
         if (entry == null) {
             return null;
         }
-        recency.remove(entry);
-        recency.addLast(entry);
+        recency.moveToLast(entry.orderHandle);
         return entry.value;
     }
 
@@ -45,8 +44,7 @@ public final class LRUCache<K, V> {
         Entry<K, V> existing = entries.get(key);
         if (existing != null) {
             existing.value = value;
-            recency.remove(existing);
-            recency.addLast(existing);
+            recency.moveToLast(existing.orderHandle);
             return;
         }
 
@@ -56,7 +54,7 @@ public final class LRUCache<K, V> {
         }
         Entry<K, V> added = new Entry<>(key, value);
         entries.put(key, added);
-        recency.addLast(added);
+        added.orderHandle = recency.addLastAndGetHandle(added);
     }
 
     public V remove(K key) {
@@ -65,7 +63,7 @@ public final class LRUCache<K, V> {
         if (removed == null) {
             return null;
         }
-        recency.remove(removed);
+        recency.remove(removed.orderHandle);
         return removed.value;
     }
 
@@ -85,6 +83,7 @@ public final class LRUCache<K, V> {
     private static final class Entry<K, V> {
         private final K key;
         private V value;
+        private CustomLinkedList.Handle<Entry<K, V>> orderHandle;
 
         private Entry(K key, V value) {
             this.key = key;
