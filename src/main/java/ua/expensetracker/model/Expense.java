@@ -30,7 +30,14 @@ public final class Expense extends BaseEntity {
         date = Objects.requireNonNull(builder.date, "date");
         category = Objects.requireNonNull(builder.category, "category");
         if (category.userId() != userId) throw new IllegalArgumentException("Category must belong to the expense owner");
-        subcategoryId = builder.subcategoryId;
+        if (builder.subcategory != null) {
+            if (builder.subcategory.userId() != userId || !Objects.equals(builder.subcategory.parentId(), category.id())) {
+                throw new IllegalArgumentException("Subcategory must belong to the selected category and owner");
+            }
+            subcategoryId = builder.subcategory.id();
+        } else {
+            subcategoryId = builder.subcategoryId;
+        }
         description = limited(builder.description, 255, "description");
         counterparty = limited(builder.counterparty, 100, "counterparty");
         location = limited(builder.location, 100, "location");
@@ -77,6 +84,7 @@ public final class Expense extends BaseEntity {
         private LocalDate date = LocalDate.now();
         private Category category;
         private Long subcategoryId;
+        private Category subcategory;
         private String description;
         private String counterparty;
         private String location;
@@ -89,7 +97,8 @@ public final class Expense extends BaseEntity {
         public Builder money(Money value) { money = value; return this; }
         public Builder date(LocalDate value) { date = value; return this; }
         public Builder category(Category value) { category = value; return this; }
-        public Builder subcategoryId(Long value) { subcategoryId = value; return this; }
+        public Builder subcategoryId(Long value) { subcategoryId = value; subcategory = null; return this; }
+        public Builder subcategory(Category value) { subcategory = Objects.requireNonNull(value); subcategoryId = value.id(); return this; }
         public Builder description(String value) { description = value; return this; }
         public Builder counterparty(String value) { counterparty = value; return this; }
         public Builder location(String value) { location = value; return this; }
