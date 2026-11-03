@@ -35,7 +35,9 @@ class ExpenseTest {
 
     @Test
     void validatesAmountAndTags() {
-        assertThatThrownBy(() -> new Money(BigDecimal.ZERO, uah))
+        assertThatThrownBy(() -> Expense.builder().userId(1L).walletId(1L)
+                .money(new Money(BigDecimal.ZERO, uah)).date(LocalDate.now())
+                .category(new Category(1L, 1L, null, "Інше")).build())
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Tag(1L, 1L, "two words"))
                 .isInstanceOf(IllegalArgumentException.class);
