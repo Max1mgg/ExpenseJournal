@@ -1,39 +1,69 @@
+# ============================================================
+# .gitignore: Java + Maven + IntelliJ IDEA
+# ============================================================
+
+# --- Maven ---
 target/
+dependency-reduced-pom.xml
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+buildNumber.properties
+.mvn/timing.properties
+
+# --- Скомпільовані файли та логи ---
+*.class
+*.log
+logs/
+
+# --- Архіви (збірка лежить у target/, у репозиторій не потрібна) ---
+*.jar
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+# Maven Wrapper потрібно комітити, якщо він є
 !.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
-.kotlin
 
-### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
-*.iws
+# --- IntelliJ IDEA ---
+.idea/
 *.iml
+*.iws
 *.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
 
-### Eclipse ###
-.apt_generated
+# --- Інші IDE ---
 .classpath
-.factorypath
 .project
-.settings
-.springBeans
-.sts4-cache
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
+.settings/
 .vscode/
 
-### Mac OS ###
+# --- Дампи та профілювання JVM (Етап 4.2): займають сотні МБ ---
+hs_err_pid*
+replay_pid*
+*.hprof
+*.jfr
+
+# --- SonarQube (Етап 4.3) ---
+.scannerwork/
+
+# --- Локальні конфіги та секрети: паролі БД у репозиторій не потрапляють ---
+application-local.properties
+*.local.properties
+.env
+secrets/
+
+# --- Файли, які створює застосунок під час роботи (резервні копії, експорти, PDF) ---
+/data/
+
+# --- Службові файли ОС ---
 .DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp

@@ -1,0 +1,16 @@
+# Єдині закінчення рядків (LF) у репозиторії та робочій копії.
+# Запобігає "брудним" диффам і попередженням LF/CRLF на Windows.
+* text=auto eol=lf
+
+# Скрипти Windows мають залишатися з CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Бінарні файли Git не чіпає
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.jar binary
