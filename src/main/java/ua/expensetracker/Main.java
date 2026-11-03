@@ -2,6 +2,7 @@ package ua.expensetracker;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import ua.expensetracker.web.WebServer;
 
 /**
  * Точка входу застосунку «Журнал витрат».
@@ -22,7 +23,14 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        LOGGER.info("Запуск: {}", banner());
+        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
+        try {
+            WebServer.start(port);
+            LOGGER.info("{}; вебсервер запущено на порту {}", banner(), port);
+        } catch (Exception exception) {
+            LOGGER.error("Не вдалося запустити вебсервер", exception);
+            throw new IllegalStateException("Application startup failed", exception);
+        }
     }
 
     /**
