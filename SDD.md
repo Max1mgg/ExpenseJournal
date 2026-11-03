@@ -204,6 +204,8 @@
 - `PdfReportService` запускає PDFBox-генератор через `ExecutorService`. У `lab.concurrency` окремо показано втрату оновлення, її виправлення, гарантований deadlock і впорядкування блокувань.
 - Повний сценарій веба тестується через локальні HTTP-запити; JDBC commit/rollback перевіряється JDBC-заглушкою. Для інтеграційної перевірки схеми потрібен запущений PostgreSQL.
 
+**Межі поточної перевірки:** тестова JDBC-заглушка перевіряє керування транзакцією, але не замінює інтеграційний запуск із PostgreSQL. Перед демонстрацією режиму PostgreSQL слід окремо запустити базу та перевірити схему й репозиторії на ній. Для PDF потрібен TTF-шрифт із кирилицею, якщо звіт має містити український текст.
+
 ### 3.9. Ризики
 
 | # | Ризик | Ймовірність | Вплив | Заходи зниження |
@@ -955,7 +957,7 @@ flowchart TB
 
 ### 7.2. Структура проєкту та пакетів
 
-Кореневий пакет `ua.expensetracker` (клас `Main` уже створено).
+Кореневий пакет `ua.expensetracker` (клас `Main` є точкою входу). Наведена нижче структура — цільова архітектура проєкту: частина пакетів і класів призначена для етапу 4 і ще не реалізована. Фактичні модулі поточної реалізації перелічені в README.
 
 ```text
 ExpenseJournal/
@@ -978,8 +980,8 @@ ExpenseJournal/
     │   │   ├── command/                # Command, AddExpenseCommand, CommandHistory
     │   │   ├── report/                 # Report, ReportDecorator, CurrencyConverter/Csv/Html декоратори
     │   │   ├── io/                     # BackupService, ConfigLoader (NIO)
-    │   │   ├── web/                    # DispatcherServlet, AuthFilter, controller/
-    │   │   ├── config/                 # ApplicationContext, DependencyGraph, DatabaseConfig
+    │   │   ├── web/                    # DispatcherServlet, AuthFilter і контролери
+    │   │   ├── config/                 # ціль: ApplicationContext; зараз DatabaseConfig, SchemaInitializer
     │   │   ├── exception/              # ValidationException, NotFoundException, ...
     │   │   ├── util/                   # форматування, PasswordHasher
     │   │   └── lab/                    # ЕКСПЕРИМЕНТИ (ізольовано від робочого коду)
@@ -987,7 +989,7 @@ ExpenseJournal/
     │   │       ├── collision/          # погана hashCode
     │   │       ├── generics/           # Type Erasure, PECS
     │   │       ├── concurrency/        # race condition, deadlock
-    │   │       └── jvm/                # memory leak, OOM, StackOverflow
+    │   │       └── jvm/                # план етапу 4: memory leak, OOM, StackOverflow
     │   └── resources/
     │       ├── db/schema.sql           # DDL із розділу 6.3
     │       └── application.properties  # конфігурація, курси валют
@@ -1087,3 +1089,4 @@ ExpenseJournal/
 |---|---|---|---|
 | 1.0 | 2026-10-28 | Чернетка на припущеннях (консоль, H2); замінена у v2.0, у репозиторій не потрапляла | _[ваше ім'я]_ |
 | 2.0 | 2026-10-28 | Переписано за планом розробки: PostgreSQL, веб-шар на сервлетах, `Wallet`/`Money`/`Transfer`, підкатегорії, undo, експорт, технічні вимоги TR-01…TR-29, ADR | _[ваше ім'я]_ |
+| 2.1 | 2026-11-03 | Зафіксовано стан реалізації етапів 1–3, обмеження перевірки PostgreSQL/PDF і відмінності фактичних пакетів від цільової структури | _[ваше ім'я]_ |
