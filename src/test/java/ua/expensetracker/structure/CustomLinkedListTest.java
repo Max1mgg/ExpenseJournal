@@ -116,4 +116,16 @@ class CustomLinkedListTest {
 
         assertThat(actual).containsExactlyElementsOf(expected);
     }
+
+    @Test
+    @DisplayName("Preserves indexed insertion when the bounded list is full")
+    void preservesIndexedInsertionAtCapacity() {
+        CustomLinkedList<Integer> values = new CustomLinkedList<>(3);
+        values.add(1);
+        values.add(2);
+        values.add(3);
+        values.add(0, 0);
+
+        assertThat(values).containsExactly(0, 1, 2);
+    }
 }
