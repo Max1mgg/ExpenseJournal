@@ -109,6 +109,12 @@ mvn dependency:tree
 
 Maven lifecycle і scope залежностей налаштовані в `pom.xml`: JUnit та AssertJ мають scope `test`, драйвер PostgreSQL — `runtime`, а Tomcat і PDFBox входять до застосунку.
 
+Для тестів через Maven Surefire передаються JVM-параметри, потрібні Tomcat на Java 21 для перевірки `ThreadLocal` і RMI-витоків під час зупинки. Якщо запускаєш тести з IntelliJ IDEA напряму, додай ті самі параметри в **Run Configuration → VM options**:
+
+```text
+--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED
+```
+
 ## Історія розробки
 
 Git-історія показує поступові зміни: тести, реалізацію та подальший рефакторинг окремими зрозумілими комітами. Демо-код складності, колізій і багатопотоковості ізольований у `lab`, щоб його можна було показувати окремо від робочого сценарію. Згенеровані файли та локальні дані не слід додавати до Git.
