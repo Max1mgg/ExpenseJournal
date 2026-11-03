@@ -42,4 +42,20 @@ class ExpenseTest {
         assertThatThrownBy(() -> new Tag(1L, 1L, "two words"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void subcategoryMustBelongToChosenCategory() {
+        Category food = new Category(1L, 1L, null, "Продукти");
+        Category transport = new Category(2L, 1L, null, "Транспорт");
+        Category supermarket = new Category(3L, 1L, 1L, "Супермаркет");
+        Expense expense = Expense.builder().userId(1L).walletId(1L)
+                .money(new Money(BigDecimal.ONE, uah)).date(LocalDate.now())
+                .category(food).subcategory(supermarket).build();
+
+        assertThat(expense.subcategoryId()).isEqualTo(3L);
+        assertThatThrownBy(() -> Expense.builder().userId(1L).walletId(1L)
+                .money(new Money(BigDecimal.ONE, uah)).date(LocalDate.now())
+                .category(transport).subcategory(supermarket).build())
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }
