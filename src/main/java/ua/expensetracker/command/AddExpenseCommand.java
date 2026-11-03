@@ -2,23 +2,23 @@ package ua.expensetracker.command;
 
 import java.util.Objects;
 import ua.expensetracker.model.Expense;
-import ua.expensetracker.repository.memory.InMemoryRepository;
+import ua.expensetracker.service.ExpenseService;
 
 public final class AddExpenseCommand implements Command {
-    private final InMemoryRepository<Expense> repository;
+    private final ExpenseService service;
     private final Expense expense;
     private boolean executed;
-    public AddExpenseCommand(InMemoryRepository<Expense> repository, Expense expense) {
-        this.repository = Objects.requireNonNull(repository); this.expense = Objects.requireNonNull(expense);
+    public AddExpenseCommand(ExpenseService service, Expense expense) {
+        this.service = Objects.requireNonNull(service); this.expense = Objects.requireNonNull(expense);
     }
     @Override public void execute() {
         if (executed) throw new IllegalStateException("Command has already been executed");
-        repository.save(expense);
+        service.add(expense);
         executed = true;
     }
     @Override public void undo() {
         if (!executed) throw new IllegalStateException("Command has not been executed");
-        repository.deleteById(expense.id());
+        service.remove(expense.id());
         executed = false;
     }
 }
