@@ -60,7 +60,7 @@ java -jar target/expense-journal.jar
 | Фаза | Що виконується |
 |---|---|
 | `validate` | `maven-enforcer-plugin`: перевірка версій Maven та JDK |
-| `process-resources` | Копіювання `src/main/resources` (`logback.xml`, пізніше `schema.sql`) |
+| `process-resources` | Копіювання `src/main/resources` (`logback.xml`, `db/schema.sql`) |
 | `compile` | `maven-compiler-plugin`: компіляція Java 21 із `-Xlint:all` |
 | `test-compile` | Компіляція тестів |
 | `test` | `maven-surefire-plugin`: запуск тестів JUnit 5 |
@@ -74,6 +74,8 @@ java -jar target/expense-journal.jar
 | `slf4j-api` | `compile` | На API логування посилаємося в коді |
 | `logback-classic` | `runtime` | Реалізація логування, потрібна лише під час запуску |
 | `postgresql` | `runtime` | У коді працюємо через `java.sql.*`, драйвер підхоплюється автоматично |
+| `tomcat-embed-core` | `compile` | Вбудований сервер і Jakarta Servlet API для fat-jar |
+| `pdfbox` | `compile` | Побудова PDF-звітів у фоновому потоці |
 | `junit-jupiter`, `assertj-core` | `test` | Лише для тестів, у fat-jar не потрапляють |
 
 ## Структура проєкту
