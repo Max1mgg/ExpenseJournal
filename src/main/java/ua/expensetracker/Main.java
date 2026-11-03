@@ -3,13 +3,18 @@ package ua.expensetracker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ua.expensetracker.web.WebServer;
+import ua.expensetracker.config.DatabaseConfig;
+import ua.expensetracker.config.SchemaInitializer;
+import ua.expensetracker.repository.jdbc.JdbcExpenseRepository;
+import ua.expensetracker.repository.jdbc.JdbcUserRepository;
+import ua.expensetracker.repository.jdbc.JdbcWalletRepository;
+import ua.expensetracker.repository.jdbc.JdbcCategoryRepository;
 
 /**
  * Точка входу застосунку «Журнал витрат».
  *
- * <p>На етапі 1.2 клас лише підтверджує, що збірка та fat-jar працюють:
- * виводить банер із назвою, версією та версією Java.
- * Повноцінний запуск (ApplicationContext, веб-сервер) з'явиться на наступних етапах.
+ * <p>Запускає вбудований вебсервер; за наявності {@code EXPENSE_DB_URL}
+ * використовує PostgreSQL, інакше — сховище в пам'яті для навчального запуску.
  */
 public final class Main {
 
@@ -25,7 +30,16 @@ public final class Main {
     public static void main(String[] args) {
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
         try {
-            WebServer.start(port);
+            if (System.getenv("EXPENSE_DB_URL") == null || System.getenv("EXPENSE_DB_URL").isBlank()) {
+                WebServer.start(port);
+            } else {
+                DatabaseConfig database = DatabaseConfig.fromEnvironment();
+                new SchemaInitializer().initialize(database);
+                WebServer.start(port, new JdbcUserRepository(database::openConnectionUnchecked),
+                        new JdbcWalletRepository(database::openConnectionUnchecked),
+                        new JdbcCategoryRepository(database::openConnectionUnchecked),
+                        new JdbcExpenseRepository(database::openConnectionUnchecked));
+            }
             LOGGER.info("{}; вебсервер запущено на порту {}", banner(), port);
         } catch (Exception exception) {
             LOGGER.error("Не вдалося запустити вебсервер", exception);

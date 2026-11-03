@@ -25,9 +25,17 @@ public final class ExpenseService {
         boolean withdraw = expense.status() == ExpenseStatus.CONFIRMED;
         if (withdraw) wallet.withdraw(expense.money());
         try {
+            if (withdraw) wallets.save(wallet);
             return expenses.save(expense);
         } catch (RuntimeException failure) {
-            if (withdraw) wallet.deposit(expense.money());
+            if (withdraw) {
+                wallet.deposit(expense.money());
+                try {
+                    wallets.save(wallet);
+                } catch (RuntimeException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
+            }
             throw failure;
         }
     }
@@ -35,9 +43,17 @@ public final class ExpenseService {
     public boolean remove(long expenseId) {
         Expense expense = expenses.findById(expenseId).orElse(null);
         if (expense == null) return false;
-        if (!expenses.deleteById(expenseId)) return false;
         if (expense.status() == ExpenseStatus.CONFIRMED) {
-            wallets.findById(expense.walletId()).orElseThrow().deposit(expense.money());
+            Wallet wallet = wallets.findById(expense.walletId()).orElseThrow();
+            wallet.deposit(expense.money());
+            wallets.save(wallet);
+            if (!expenses.deleteById(expenseId)) {
+                wallet.withdraw(expense.money());
+                wallets.save(wallet);
+                return false;
+            }
+        } else if (!expenses.deleteById(expenseId)) {
+            return false;
         }
         return true;
     }

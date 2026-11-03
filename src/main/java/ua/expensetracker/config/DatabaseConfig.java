@@ -26,6 +26,14 @@ public final class DatabaseConfig {
         return DriverManager.getConnection(url, username, password);
     }
 
+    public Connection openConnectionUnchecked() {
+        try {
+            return openConnection();
+        } catch (SQLException exception) {
+            throw new IllegalStateException("Could not connect to the expense database", exception);
+        }
+    }
+
     private static String value(String name, String fallback) {
         String value = System.getenv(name);
         return value == null || value.isBlank() ? fallback : value;

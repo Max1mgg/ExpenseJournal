@@ -21,7 +21,7 @@ mvn clean package
 java -jar target/expense-journal.jar
 ```
 
-Очікуваний результат запуску: рядок у консолі виду `Запуск: Журнал витрат v1.0-SNAPSHOT (Java 21)`.
+Запуск піднімає вбудований Tomcat на порту `8080` (змінюється через `PORT`). Відкрий `http://localhost:8080/register`, створи обліковий запис і додай тестову витрату. Без змінної `EXPENSE_DB_URL` дані тримаються в пам'яті. Для PostgreSQL задай `EXPENSE_DB_URL`, `EXPENSE_DB_USER` і `EXPENSE_DB_PASSWORD`; схема створюється під час запуску.
 
 ## Корисні команди
 
@@ -48,6 +48,12 @@ java -jar target/expense-journal.jar
 ## Етап 2
 
 Основна логіка розміщена у простих пакетах `model`, `repository`, `service`, `algorithm`, `structure`, `report`, `filter` і `command`. Для навчальних прикладів відкрий `TypeErasureDemo`; для сортування й пошуку використовуй `ExpenseAlgorithms`. Деталі обмежень і зв'язків між вимогами дивись у розділах TR-08…TR-16 файлу `SDD.md`.
+
+## Етап 3
+
+Аналітика використовує Stream API, форматування — `java.time` та `LocaleFormat`, а CSV резервні копії й конфігурація читаються/пишуться через NIO. JDBC реалізації лежать у `repository.jdbc`; переказ оновлює обидва гаманці та додає запис історії в одній транзакції. Для паралельних прикладів і запуску сервера дивись `lab.concurrency` та `web`.
+
+Для збереження кирилиці у PDF можна задати `EXPENSE_PDF_FONT` шляхом до TTF-шрифту, наприклад Arial. Без цього налаштування PDFBox використовує вбудований Helvetica й замінює символи поза ASCII на `?`.
 
 ## Життєвий цикл Maven у цьому проєкті
 
