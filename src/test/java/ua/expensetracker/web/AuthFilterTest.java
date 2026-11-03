@@ -1,0 +1,60 @@
+package ua.expensetracker.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import java.lang.reflect.Proxy;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.Test;
+
+class AuthFilterTest {
+    @Test
+    void redirectsWhenNoAuthenticatedSession() throws Exception {
+        AtomicReference<String> redirect = new AtomicReference<>();
+        AtomicInteger proceeded = new AtomicInteger();
+        HttpServletRequest request = request(null);
+        HttpServletResponse response = proxy(HttpServletResponse.class, (method, args) -> {
+            if (method.equals("sendRedirect")) redirect.set((String) args[0]);
+            return null;
+        });
+        new AuthFilter().doFilter(request, response, chain(proceeded));
+
+        assertThat(redirect).hasValue("/app/login");
+        assertThat(proceeded).hasValue(0);
+    }
+
+    @Test
+    void continuesWhenSessionContainsUserId() throws Exception {
+        HttpSession session = proxy(HttpSession.class, (method, args) ->
+                method.equals("getAttribute") && args[0].equals(AuthFilter.USER_ID_ATTRIBUTE) ? 3L : null);
+        AtomicInteger proceeded = new AtomicInteger();
+        new AuthFilter().doFilter(request(session), proxy(HttpServletResponse.class, (method, args) -> null), chain(proceeded));
+        assertThat(proceeded).hasValue(1);
+    }
+
+    private HttpServletRequest request(HttpSession session) {
+        return proxy(HttpServletRequest.class, (method, args) -> switch (method) {
+            case "getSession" -> session;
+            case "getContextPath" -> "/app";
+            default -> null;
+        });
+    }
+
+    private FilterChain chain(AtomicInteger calls) {
+        return (request, response) -> calls.incrementAndGet();
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T proxy(Class<T> type, Invocation invocation) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+                (instance, method, args) -> invocation.call(method.getName(), args));
+    }
+
+    @FunctionalInterface private interface Invocation {
+        Object call(String method, Object[] args) throws Throwable;
+    }
+}
