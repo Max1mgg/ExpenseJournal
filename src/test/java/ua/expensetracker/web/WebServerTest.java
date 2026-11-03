@@ -38,10 +38,18 @@ class WebServerTest {
                     .POST(HttpRequest.BodyPublishers.ofString(form)).build(), HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> authenticatedDashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> addExpense = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString("amount=12.50&description=Lunch")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> updatedDashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
+                    .GET().build(), HttpResponse.BodyHandlers.ofString());
 
             assertThat(registration.statusCode()).isEqualTo(302);
             assertThat(loginPost.statusCode()).isEqualTo(302);
             assertThat(authenticatedDashboard.statusCode()).isEqualTo(200);
+            assertThat(addExpense.statusCode()).isEqualTo(302);
+            assertThat(updatedDashboard.body()).contains("12.50 UAH", "Lunch");
         } finally {
             tomcat.stop();
             tomcat.destroy();
