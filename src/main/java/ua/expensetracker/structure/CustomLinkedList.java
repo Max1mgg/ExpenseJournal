@@ -83,8 +83,15 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         if (index == size) {
             addLast(element);
         } else {
-            linkBefore(new Node<>(element), nodeAt(index));
-            enforceCapacity();
+            if (size == capacity) {
+                unlink(last);
+            }
+            Node<E> node = new Node<>(element);
+            if (index == size) {
+                linkLast(node);
+            } else {
+                linkBefore(node, nodeAt(index));
+            }
         }
     }
 

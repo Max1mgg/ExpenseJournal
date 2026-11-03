@@ -3,6 +3,7 @@ package ua.expensetracker.lab.benchmark;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Random;
+import java.util.function.Supplier;
 import ua.expensetracker.structure.CustomLinkedList;
 
 /**
@@ -30,25 +31,29 @@ public final class StageOneBenchmark {
 
     private static void benchmarkFrontRemoval() {
         int operations = 50_000;
-        long linkedNanos = medianTime(() -> {
+        long linkedNanos = medianTimeWithSetup(() -> {
             CustomLinkedList<Integer> list = new CustomLinkedList<>(operations + 1);
             for (int i = 0; i < operations; i++) {
                 list.add(i);
             }
-            for (int i = 0; i < operations; i++) {
-                list.removeFirst();
-            }
-            benchmarkSink = list.size();
+            return () -> {
+                for (int i = 0; i < operations; i++) {
+                    list.removeFirst();
+                }
+                benchmarkSink = list.size();
+            };
         });
-        long arrayNanos = medianTime(() -> {
+        long arrayNanos = medianTimeWithSetup(() -> {
             ArrayList<Integer> list = new ArrayList<>(operations);
             for (int i = 0; i < operations; i++) {
                 list.add(i);
             }
-            for (int i = 0; i < operations; i++) {
-                list.remove(0);
-            }
-            benchmarkSink = list.size();
+            return () -> {
+                for (int i = 0; i < operations; i++) {
+                    list.remove(0);
+                }
+                benchmarkSink = list.size();
+            };
         });
         System.out.printf("Front removal (%d items; median of %d rounds): linked=%d ms, ArrayList=%d ms%n",
                 operations, MEASUREMENT_ROUNDS, toMillis(linkedNanos), toMillis(arrayNanos));
@@ -126,6 +131,21 @@ public final class StageOneBenchmark {
         }
         long[] samples = new long[MEASUREMENT_ROUNDS];
         for (int round = 0; round < MEASUREMENT_ROUNDS; round++) {
+            long start = System.nanoTime();
+            operation.run();
+            samples[round] = System.nanoTime() - start;
+        }
+        Arrays.sort(samples);
+        return samples[samples.length / 2];
+    }
+
+    private static long medianTimeWithSetup(Supplier<Runnable> operationFactory) {
+        for (int round = 0; round < WARMUP_ROUNDS; round++) {
+            operationFactory.get().run();
+        }
+        long[] samples = new long[MEASUREMENT_ROUNDS];
+        for (int round = 0; round < MEASUREMENT_ROUNDS; round++) {
+            Runnable operation = operationFactory.get();
             long start = System.nanoTime();
             operation.run();
             samples[round] = System.nanoTime() - start;
