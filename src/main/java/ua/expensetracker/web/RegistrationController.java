@@ -3,30 +3,15 @@ package ua.expensetracker.web;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.util.Currency;
 import java.util.Locale;
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicLong;
-import ua.expensetracker.model.Category;
-import ua.expensetracker.model.Money;
-import ua.expensetracker.model.Wallet;
-import ua.expensetracker.repository.Repository;
-import ua.expensetracker.service.UserService;
+import ua.expensetracker.service.RegistrationService;
 
 public final class RegistrationController implements WebController {
-    private final UserService users;
-    private final Repository<Wallet> wallets;
-    private final Repository<Category> categories;
-    private final AtomicLong nextCategoryId;
+    private final RegistrationService registrations;
 
-    public RegistrationController(UserService users, Repository<Wallet> wallets,
-                                  Repository<Category> categories) {
-        this.users = Objects.requireNonNull(users);
-        this.wallets = Objects.requireNonNull(wallets);
-        this.categories = Objects.requireNonNull(categories);
-        nextCategoryId = new AtomicLong(categories.findAll().stream()
-                .mapToLong(Category::id).max().orElse(0) + 1);
+    public RegistrationController(RegistrationService registrations) {
+        this.registrations = java.util.Objects.requireNonNull(registrations);
     }
 
     @Override
@@ -38,11 +23,8 @@ public final class RegistrationController implements WebController {
         }
 
         try {
-            var user = users.register(request.getParameter("username"), request.getParameter("password"),
+            registrations.register(request.getParameter("username"), request.getParameter("password"),
                     Currency.getInstance("UAH"), Locale.forLanguageTag("uk-UA"));
-            wallets.save(new Wallet(user.id(), user.id(), "Основний", Currency.getInstance("UAH"),
-                    new Money(new BigDecimal("1000.00"), Currency.getInstance("UAH"))));
-            categories.save(new Category(nextCategoryId.getAndIncrement(), user.id(), null, "Інше"));
             response.sendRedirect(request.getContextPath() + "/login");
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);

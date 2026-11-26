@@ -5,10 +5,7 @@ import org.slf4j.LoggerFactory;
 import ua.expensetracker.web.WebServer;
 import ua.expensetracker.config.DatabaseConfig;
 import ua.expensetracker.config.SchemaInitializer;
-import ua.expensetracker.repository.jdbc.JdbcExpenseRepository;
-import ua.expensetracker.repository.jdbc.JdbcUserRepository;
-import ua.expensetracker.repository.jdbc.JdbcWalletRepository;
-import ua.expensetracker.repository.jdbc.JdbcCategoryRepository;
+import ua.expensetracker.config.ApplicationContext;
 
 /**
  * Точка входу застосунку «Журнал витрат».
@@ -31,14 +28,11 @@ public final class Main {
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
         try {
             if (System.getenv("EXPENSE_DB_URL") == null || System.getenv("EXPENSE_DB_URL").isBlank()) {
-                WebServer.start(port);
+                WebServer.start(port, ApplicationContext.inMemory());
             } else {
                 DatabaseConfig database = DatabaseConfig.fromEnvironment();
                 new SchemaInitializer().initialize(database);
-                WebServer.start(port, new JdbcUserRepository(database::openConnectionUnchecked),
-                        new JdbcWalletRepository(database::openConnectionUnchecked),
-                        new JdbcCategoryRepository(database::openConnectionUnchecked),
-                        new JdbcExpenseRepository(database::openConnectionUnchecked));
+                WebServer.start(port, ApplicationContext.postgres(database));
             }
             LOGGER.info("{}; вебсервер запущено на порту {}", banner(), port);
         } catch (Exception exception) {

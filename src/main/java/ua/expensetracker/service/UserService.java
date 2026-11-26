@@ -36,4 +36,8 @@ public final class UserService {
         return users.findAll().stream().filter(user -> user.username().equalsIgnoreCase(username.trim()))
                 .filter(user -> passwordHasher.verify(password, user.passwordHash())).findFirst();
     }
+
+    public boolean remove(long userId) {
+        return users.deleteById(userId);
+    }
 }

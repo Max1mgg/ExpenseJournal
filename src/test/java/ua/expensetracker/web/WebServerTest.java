@@ -40,16 +40,26 @@ class WebServerTest {
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> addExpense = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
                     .header("Content-Type", "application/x-www-form-urlencoded")
-                    .POST(HttpRequest.BodyPublishers.ofString("amount=12.50&description=Lunch")).build(),
+                    .POST(HttpRequest.BodyPublishers.ofString("amount=12.50&date=" + java.time.LocalDate.now()
+                            + "&category=1&description=Lunch")).build(),
                     HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> updatedDashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
+                    .GET().build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> invalidDate = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString("amount=12.50&date=not-a-date&category=1")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> report = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/reports"))
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
 
             assertThat(registration.statusCode()).isEqualTo(302);
             assertThat(loginPost.statusCode()).isEqualTo(302);
             assertThat(authenticatedDashboard.statusCode()).isEqualTo(200);
             assertThat(addExpense.statusCode()).isEqualTo(302);
+            assertThat(invalidDate.statusCode()).isEqualTo(400);
             assertThat(updatedDashboard.body()).contains("12.50 UAH", "Lunch");
+            assertThat(report.statusCode()).isEqualTo(200);
+            assertThat(report.body()).contains("Інше", "12.50 UAH");
         } finally {
             tomcat.stop();
             tomcat.destroy();
