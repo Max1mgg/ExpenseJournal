@@ -44,6 +44,7 @@
         <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
         <maven-shade-plugin.version>3.6.0</maven-shade-plugin.version>
         <maven-enforcer-plugin.version>3.5.0</maven-enforcer-plugin.version>
+        <jacoco.version>0.8.16</jacoco.version>
     </properties>
 
     <!-- dependencyManagement: лише централізоване керування версіями.
@@ -161,7 +162,7 @@
                     <version>${maven-surefire-plugin.version}</version>
                     <configuration>
                         <!-- Tomcat uses these JDK internals for shutdown leak checks. -->
-                        <argLine>--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED</argLine>
+                        <argLine>@{argLine} --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.rmi/sun.rmi.transport=ALL-UNNAMED</argLine>
                     </configuration>
                 </plugin>
                 <plugin>
@@ -173,6 +174,27 @@
         </pluginManagement>
 
         <plugins>
+
+            <!-- Coverage report is generated during verify and imported by SonarQube. -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>coverage-report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
 
             <!-- Optional analysis; invocation requires an external SonarQube server. -->
             <plugin>

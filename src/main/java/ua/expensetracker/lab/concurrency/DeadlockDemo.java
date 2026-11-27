@@ -9,11 +9,10 @@ public final class DeadlockDemo {
     private DeadlockDemo() { }
 
     public static boolean demonstratesDeadlock() throws InterruptedException {
-        Object firstLock = new Object();
-        Object secondLock = new Object();
+        LockPair locks = new LockPair();
         CountDownLatch eachHasOneLock = new CountDownLatch(2);
-        Thread first = new Thread(() -> lockInOppositeOrder(firstLock, secondLock, eachHasOneLock), "deadlock-first");
-        Thread second = new Thread(() -> lockInOppositeOrder(secondLock, firstLock, eachHasOneLock), "deadlock-second");
+        Thread first = new Thread(() -> locks.firstThenSecond(eachHasOneLock), "deadlock-first");
+        Thread second = new Thread(() -> locks.secondThenFirst(eachHasOneLock), "deadlock-second");
         first.setDaemon(true);
         second.setDaemon(true);
         first.start();
@@ -27,16 +26,31 @@ public final class DeadlockDemo {
         return false;
     }
 
-    private static void lockInOppositeOrder(Object first, Object second, CountDownLatch ready) {
-        synchronized (first) {
+    private static final class LockPair {
+        private final Object first = new Object();
+        private final Object second = new Object();
+
+        private void firstThenSecond(CountDownLatch ready) {
+            synchronized (first) {
+                waitUntilBothThreadsHoldOneLock(ready);
+                synchronized (second) { /* intentionally blocked */ }
+            }
+        }
+
+        private void secondThenFirst(CountDownLatch ready) {
+            synchronized (second) {
+                waitUntilBothThreadsHoldOneLock(ready);
+                synchronized (first) { /* intentionally blocked */ }
+            }
+        }
+
+        private void waitUntilBothThreadsHoldOneLock(CountDownLatch ready) {
             ready.countDown();
             try {
                 ready.await();
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
-                return;
             }
-            synchronized (second) { /* intentionally blocked */ }
         }
     }
 }

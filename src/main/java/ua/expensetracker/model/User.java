@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 public final class User extends BaseEntity {
-    private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_]{3,30}");
+    private static final Pattern USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9_]{3,30}");
     private final String username;
     private final String passwordHash;
     private final Currency baseCurrency;
@@ -15,7 +15,7 @@ public final class User extends BaseEntity {
     public User(Long id, String username, String passwordHash, Currency baseCurrency, Locale locale) {
         super(id);
         String cleanUsername = Objects.requireNonNull(username, "username").trim();
-        if (!USERNAME.matcher(cleanUsername).matches()) {
+        if (!USERNAME_PATTERN.matcher(cleanUsername).matches()) {
             throw new IllegalArgumentException("Username must be 3-30 letters, digits, or underscores");
         }
         this.username = cleanUsername;

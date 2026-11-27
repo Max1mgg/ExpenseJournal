@@ -16,7 +16,7 @@ class ReportDecoratorTest {
     private Expense expense() {
         return Expense.builder().id(1L).userId(1L).walletId(1L)
                 .money(new Money(new BigDecimal("100"), Currency.getInstance("UAH")))
-                .date(LocalDate.now()).category(new Category(1L, 1L, null, "Їжа")).build();
+                .date(LocalDate.now()).category(new Category(1L, 1L, null, "Їжа, напої")).build();
     }
 
     @Test

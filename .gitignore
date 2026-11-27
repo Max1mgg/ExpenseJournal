@@ -51,6 +51,7 @@ replay_pid*
 
 # --- SonarQube (Етап 4.3) ---
 .scannerwork/
+/.tools/
 
 # --- Локальні конфіги та секрети: паролі БД у репозиторій не потрапляють ---
 application-local.properties

@@ -17,6 +17,11 @@ import ua.expensetracker.model.Money;
 import ua.expensetracker.repository.Repository;
 
 public final class JdbcExpenseRepository implements Repository<Expense> {
+    private static final String SELECT_EXPENSES = "SELECT e.id,e.user_id,e.wallet_id,e.category_id,e.subcategory_id,e.amount,e.currency,e.expense_date,"
+            + "e.description,e.counterparty,e.location,e.status,c.name AS category_name FROM expenses e "
+            + "JOIN categories c ON c.id=e.category_id";
+    private static final String FIND_BY_ID_SQL = SELECT_EXPENSES + " WHERE e.id=?";
+    private static final String FIND_ALL_SQL = SELECT_EXPENSES + " ORDER BY e.expense_date DESC,e.id DESC";
     private final Supplier<Connection> connections;
     public JdbcExpenseRepository(Supplier<Connection> connections) { this.connections = connections; }
 
@@ -45,8 +50,7 @@ public final class JdbcExpenseRepository implements Repository<Expense> {
     }
 
     @Override public Optional<Expense> findById(Long id) {
-        String sql = expenseSelect() + " WHERE e.id=?";
-        try (Connection connection = connections.get(); PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (Connection connection = connections.get(); PreparedStatement statement = connection.prepareStatement(FIND_BY_ID_SQL)) {
             statement.setLong(1, id);
             try (ResultSet result = statement.executeQuery()) { return result.next() ? Optional.of(map(result)) : Optional.empty(); }
         } catch (SQLException exception) {
@@ -55,7 +59,7 @@ public final class JdbcExpenseRepository implements Repository<Expense> {
     }
 
     @Override public List<Expense> findAll() {
-        try (Connection connection = connections.get(); PreparedStatement statement = connection.prepareStatement(expenseSelect() + " ORDER BY e.expense_date DESC,e.id DESC");
+        try (Connection connection = connections.get(); PreparedStatement statement = connection.prepareStatement(FIND_ALL_SQL);
              ResultSet result = statement.executeQuery()) {
             List<Expense> expenses = new ArrayList<>();
             while (result.next()) expenses.add(map(result));
@@ -72,12 +76,6 @@ public final class JdbcExpenseRepository implements Repository<Expense> {
         } catch (SQLException exception) {
             throw new JdbcRepositoryException("Could not delete expense", exception);
         }
-    }
-
-    private String expenseSelect() {
-        return "SELECT e.id,e.user_id,e.wallet_id,e.category_id,e.subcategory_id,e.amount,e.currency,e.expense_date," 
-                + "e.description,e.counterparty,e.location,e.status,c.name AS category_name FROM expenses e "
-                + "JOIN categories c ON c.id=e.category_id";
     }
 
     private Expense map(ResultSet result) throws SQLException {
