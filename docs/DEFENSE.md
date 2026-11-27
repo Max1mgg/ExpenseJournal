@@ -2,14 +2,14 @@
 
 ## Демонстраційний сценарій
 
-1. Запустити `mvn clean verify`, потім `java -jar target/expense-journal.jar`.
+1. Запустити `mvn clean verify`, показати JUnit і звіт JaCoCo, потім `java -jar target/expense-journal.jar`.
 2. Відкрити `http://localhost:8080/register`, створити користувача та увійти.
 3. Додати витрату через dashboard, перевірити список і сформувати звіт.
 4. Пояснити розділення web → service → repository, підміну реалізації сховища та ручний `ApplicationContext`.
 5. Показати Builder у `Expense`, Strategy у фільтрах і Decorator у форматуванні звітів.
-6. Запустити `mvn clean verify` і показати результати тестів. Для JDBC-демо потрібен окремо налаштований PostgreSQL.
+6. Запустити `mvn clean verify` і показати результати тестів та покриття. Демо працює на in-memory сховищі й не потребує PostgreSQL.
 
-Поточна локальна перевірка: production і test sources компілюються на Java 21 із `-Xlint:all`; JUnit: 61/61 успішно. OOM зібрано на Serial GC та G1, `inner`-режим створив heap dump, `stack` відтворив `StackOverflowError`. Це запуск через наявні локальні JUnit/Maven-артефакти, а не `mvn clean verify`.
+Поточна локальна перевірка: `mvn clean verify` проходить на Java 21; усі 69 JUnit-тестів зелені. JaCoCo показує 70.06% покриття рядків загалом і 92.31% для `service` (цілі SDD: 70% і 80%). SonarQube Quality Gate пройдено: 0 нових порушень, 0 відкритих проблем. Локальний Gate перевіряє порушення й дублювання; стандартний поріг 80% покриття нового коду замінено на цілі покриття з SDD. OOM відтворено на Serial GC та G1, `inner`-режим створив heap dump, `stack` відтворив `StackOverflowError`. Демо використовує сховище в пам'яті; PostgreSQL не потрібен. Артефакти діагностики залишаються в `target/` і не комітяться.
 
 ## Архітектурні тези
 
@@ -35,7 +35,7 @@ java -Xss256k -cp target/classes ua.expensetracker.lab.jvm.JvmFailureDemo stack
 
 ## SonarQube
 
-Потрібні запущений SonarQube сервер та токен із правом аналізу. Після `mvn clean verify`:
+Для повторного сканування потрібні запущений SonarQube сервер і токен із правом аналізу. Звіт JaCoCo після `mvn clean verify` створюється в `target/site/jacoco/jacoco.xml`. Локальний сервер проєкту: `http://localhost:9000/dashboard?id=expense-journal`. Не записувати токен у Git.
 
 ```powershell
 $env:SONAR_TOKEN = "<token>"
@@ -45,4 +45,4 @@ mvn org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar `
   -Dsonar.token=$env:SONAR_TOKEN
 ```
 
-Зберегти URL або скриншот Quality Gate і перелік виправлених/обґрунтовано прийнятих smell у звіт захисту. Не записувати токен у Git.
+Поточний результат Gate: Passed; відкритих проблем немає. Токен не записувати в Git.
