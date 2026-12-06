@@ -2,17 +2,10 @@ package ua.expensetracker;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import ua.expensetracker.web.WebServer;
-import ua.expensetracker.config.DatabaseConfig;
-import ua.expensetracker.config.SchemaInitializer;
 import ua.expensetracker.config.ApplicationContext;
+import ua.expensetracker.web.WebServer;
+import org.apache.catalina.startup.Tomcat;
 
-/**
- * Точка входу застосунку «Журнал витрат».
- *
- * <p>Запускає вбудований вебсервер; за наявності {@code EXPENSE_DB_URL}
- * використовує PostgreSQL, інакше — сховище в пам'яті для навчального запуску.
- */
 public final class Main {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
@@ -21,37 +14,50 @@ public final class Main {
     private static final String DEV_VERSION = "dev";
 
     private Main() {
-        // утилітний клас: створювати екземпляри не потрібно
+
     }
 
     public static void main(String[] args) {
-        int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "8080"));
+        int port = parsePort(System.getenv().getOrDefault("PORT", "8080"));
+        String requestedStorage = System.getenv("EXPENSE_STORAGE");
+        String storageMode = requestedStorage == null || requestedStorage.isBlank()
+                ? "h2" : requestedStorage.toLowerCase(java.util.Locale.ROOT);
         try {
-            if (System.getenv("EXPENSE_DB_URL") == null || System.getenv("EXPENSE_DB_URL").isBlank()) {
-                WebServer.start(port, ApplicationContext.inMemory());
-            } else {
-                DatabaseConfig database = DatabaseConfig.fromEnvironment();
-                new SchemaInitializer().initialize(database);
-                WebServer.start(port, ApplicationContext.postgres(database));
-            }
-            LOGGER.info("{}; вебсервер запущено на порту {}", banner(), port);
+            ApplicationContext application = switch (storageMode) {
+                case "in-memory" -> ApplicationContext.inMemory();
+                case "h2" -> ApplicationContext.h2();
+                default -> throw new IllegalArgumentException("Невідомий EXPENSE_STORAGE: " + requestedStorage);
+            };
+            LOGGER.info("Вибраний режим сховища: {}", storageMode);
+            Tomcat tomcat = WebServer.start(port, application);
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                try { tomcat.stop(); tomcat.destroy(); }
+                catch (Exception exception) { LOGGER.warn("Помилка зупинки вебсервера", exception); }
+            }, "expense-journal-shutdown"));
+            LOGGER.info("{}; вебсервер запущено. {}", banner(), startupAddress(tomcat.getConnector().getLocalPort()));
+            tomcat.getServer().await();
         } catch (Exception exception) {
             LOGGER.error("Не вдалося запустити вебсервер", exception);
             throw new IllegalStateException("Application startup failed", exception);
         }
     }
 
-    /**
-     * Формує рядок виду «Журнал витрат v1.0-SNAPSHOT (Java 21)».
-     */
+    static int parsePort(String value) {
+        try {
+            int port = Integer.parseInt(value);
+            if (port < 0 || port > 65535) throw new NumberFormatException();
+            return port;
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("PORT має бути числом від 0 до 65535", exception);
+        }
+    }
+
     static String banner() {
         return "%s v%s (Java %d)".formatted(APP_NAME, version(), Runtime.version().feature());
     }
 
-    /**
-     * Версія застосунку з маніфесту JAR (Implementation-Version).
-     * Під час запуску з IDE маніфесту немає, тому повертається «dev».
-     */
+    static String startupAddress(int port) { return "Відкрийте http://localhost:" + port; }
+
     static String version() {
         String implementationVersion = Main.class.getPackage().getImplementationVersion();
         return implementationVersion != null ? implementationVersion : DEV_VERSION;

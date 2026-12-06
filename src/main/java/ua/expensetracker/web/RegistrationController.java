@@ -18,48 +18,39 @@ public final class RegistrationController implements WebController {
     public synchronized void handle(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setContentType("text/html;charset=UTF-8");
         if (!"POST".equalsIgnoreCase(request.getMethod())) {
-            renderForm(response, null);
+            var session = request.getSession(false);
+            if (session != null && session.getAttribute(AuthFilter.USER_ID_ATTRIBUTE) != null) {
+                response.sendRedirect(request.getContextPath() + "/dashboard");
+                return;
+            }
+            renderForm(request, response, null);
             return;
         }
 
         try {
-            registrations.register(request.getParameter("username"), request.getParameter("password"),
+            String password = request.getParameter("password");
+            if (password == null || !password.equals(request.getParameter("passwordRepeat")))
+                throw new IllegalArgumentException("Passwords do not match");
+            registrations.register(request.getParameter("username"), password,
                     Currency.getInstance("UAH"), Locale.forLanguageTag("uk-UA"));
-            response.sendRedirect(request.getContextPath() + "/login");
+            response.sendRedirect(request.getContextPath() + "/login?registered=1");
         } catch (IllegalArgumentException exception) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            renderForm(response, translateError(exception.getMessage()));
+            renderForm(request, response, translateError(exception.getMessage()));
         }
     }
 
-    private static void renderForm(HttpServletResponse response, String error) throws IOException {
-        var writer = response.getWriter();
-        writer.write("<!doctype html><html lang='uk'><meta charset='UTF-8'><title>Реєстрація</title><body>");
-        writer.write("<h1>Створити обліковий запис</h1>");
-        if (error != null) {
-            writer.write("<p role='alert' style='color:#b00020'>" + escapeHtml(error) + "</p>");
-        }
-        writer.write("<p>Ім'я: 3–30 символів, латинські літери, цифри або знак _. Пароль: щонайменше 8 символів.</p>");
-        writer.write("<form method='post'><label>Ім'я користувача <input name='username' "
-                + "minlength='3' maxlength='30' pattern='[A-Za-z0-9_]+' autocomplete='username' required>"
-                + "</label><br>");
-        writer.write("<label>Пароль <input name='password' type='password' minlength='8' "
-                + "autocomplete='new-password' required>"
-                + "</label><br><button type='submit'>Зареєструватися</button></form>");
-        writer.write("<p><a href='/login'>Уже маєш обліковий запис? Увійти</a></p></body></html>");
-    }
-
-    private static String escapeHtml(String value) {
-        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                .replace("\"", "&quot;").replace("'", "&#39;");
+    private static void renderForm(HttpServletRequest request, HttpServletResponse response, String error) throws IOException {
+        AuthPageRenderer.render(response, request.getContextPath(), true, error);
     }
 
     private static String translateError(String message) {
         return switch (message) {
             case "Username must be 3-30 letters, digits, or underscores" ->
-                    "Ім'я користувача має містити 3–30 латинських літер, цифр або знаків _";
-            case "Username is already taken" -> "Це ім'я користувача вже зайняте";
+                    "Ім’я користувача має містити 3–30 латинських літер, цифр або знаків _";
+            case "Username is already taken" -> "Це ім’я користувача вже зайняте";
             case "Password must contain at least 8 characters" -> "Пароль має містити щонайменше 8 символів";
+            case "Passwords do not match" -> "Паролі не збігаються";
             default -> "Не вдалося створити обліковий запис. Перевір введені дані";
         };
     }

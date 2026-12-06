@@ -8,9 +8,39 @@ import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.Test;
 
 class DispatcherServletTest {
+    @Test
+    void redirectsRootToDashboardWhenAuthenticated() throws Exception {
+        AtomicReference<String> redirect = new AtomicReference<>();
+        HttpSession session = proxy(HttpSession.class, (method, args) ->
+                method.equals("getAttribute") && args[0].equals(AuthFilter.USER_ID_ATTRIBUTE) ? 4L : null);
+        HttpServletResponse response = proxy(HttpServletResponse.class, (method, args) -> {
+            if (method.equals("sendRedirect")) redirect.set((String) args[0]);
+            return null;
+        });
+
+        servlet(Map.of()).service(request("/", session), response);
+
+        assertThat(redirect).hasValue("/app/dashboard");
+    }
+
+    @Test
+    void redirectsRootToLoginWithoutSession() throws Exception {
+        AtomicReference<String> redirect = new AtomicReference<>();
+        HttpServletResponse response = proxy(HttpServletResponse.class, (method, args) -> {
+            if (method.equals("sendRedirect")) redirect.set((String) args[0]);
+            return null;
+        });
+
+        servlet(Map.of()).service(request("/", null), response);
+
+        assertThat(redirect).hasValue("/app/login");
+    }
+
     @Test
     void returnsNotFoundForUnknownRoute() throws Exception {
         AtomicInteger status = new AtomicInteger();
@@ -19,6 +49,14 @@ class DispatcherServletTest {
         servlet(Map.of()).service(request("/missing"), response);
 
         assertThat(status).hasValue(HttpServletResponse.SC_NOT_FOUND);
+    }
+
+    @Test
+    void routesDashboardWithUrlSessionParameter() throws Exception {
+        AtomicInteger handled = new AtomicInteger();
+        WebController dashboard = (request, response) -> handled.incrementAndGet();
+        servlet(Map.of("/dashboard", dashboard)).service(request("/dashboard;jsessionid=abc"), response(new AtomicInteger(), false));
+        assertThat(handled).hasValue(1);
     }
 
     @Test
@@ -63,10 +101,15 @@ class DispatcherServletTest {
     }
 
     private HttpServletRequest request(String path) {
+        return request(path, null);
+    }
+
+    private HttpServletRequest request(String path, HttpSession session) {
         return proxy(HttpServletRequest.class, (method, args) -> switch (method) {
             case "getMethod" -> "GET";
             case "getRequestURI" -> "/app" + path;
             case "getContextPath" -> "/app";
+            case "getSession" -> session;
             default -> null;
         });
     }

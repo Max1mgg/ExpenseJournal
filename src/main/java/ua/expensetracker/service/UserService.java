@@ -5,6 +5,13 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import ua.expensetracker.model.User;
 import ua.expensetracker.repository.Repository;
 import ua.expensetracker.util.PasswordHasher;
@@ -13,10 +20,19 @@ public final class UserService {
     private final Repository<User> users;
     private final PasswordHasher passwordHasher;
     private final AtomicLong nextId;
+    private final String dummyHash;
+    private final Clock clock;
+    private final Map<String, Deque<Instant>> failedLogins = new ConcurrentHashMap<>();
 
     public UserService(Repository<User> users, PasswordHasher passwordHasher) {
+        this(users, passwordHasher, Clock.systemUTC());
+    }
+
+    public UserService(Repository<User> users, PasswordHasher passwordHasher, Clock clock) {
         this.users = Objects.requireNonNull(users);
         this.passwordHasher = Objects.requireNonNull(passwordHasher);
+        this.clock = Objects.requireNonNull(clock);
+        this.dummyHash = passwordHasher.hash("dummy-authentication-password");
         this.nextId = new AtomicLong(users.findAll().stream().mapToLong(User::id).max().orElse(0) + 1);
     }
 
@@ -32,9 +48,33 @@ public final class UserService {
     }
 
     public Optional<User> authenticate(String username, String password) {
+        return authenticate(username, password, "unknown");
+    }
+
+    public Optional<User> authenticate(String username, String password, String ip) {
+        Instant now = clock.instant();
+        purgeExpiredAttempts(now);
         if (username == null || password == null) return Optional.empty();
-        return users.findAll().stream().filter(user -> user.username().equalsIgnoreCase(username.trim()))
-                .filter(user -> passwordHasher.verify(password, user.passwordHash())).findFirst();
+        String key = username.trim().toLowerCase(Locale.ROOT) + "|" + Objects.toString(ip, "unknown");
+        Deque<Instant> attempts = failedLogins.computeIfAbsent(key, ignored -> new ArrayDeque<>());
+        synchronized (attempts) {
+            if (attempts.size() >= 5) throw new TooManyLoginAttemptsException();
+        }
+        User user = users.findAll().stream().filter(item -> item.username().equalsIgnoreCase(username.trim())).findFirst().orElse(null);
+        boolean valid = passwordHasher.verify(password, user == null ? dummyHash : user.passwordHash());
+        if (valid && user != null) { failedLogins.remove(key); return Optional.of(user); }
+        synchronized (attempts) { attempts.addLast(now); }
+        return Optional.empty();
+    }
+
+    private void purgeExpiredAttempts(Instant now) {
+        Instant cutoff = now.minus(Duration.ofMinutes(15));
+        failedLogins.forEach((key, attempts) -> {
+            synchronized (attempts) {
+                while (!attempts.isEmpty() && attempts.peekFirst().isBefore(cutoff)) attempts.removeFirst();
+                if (attempts.isEmpty()) failedLogins.remove(key, attempts);
+            }
+        });
     }
 
     public boolean remove(long userId) {
