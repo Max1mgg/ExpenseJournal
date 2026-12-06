@@ -26,7 +26,8 @@ public final class DispatcherServlet extends HttpServlet {
         dispatch(getRoutes, request, response);
     }
 
-    @Override protected void doPost(HttpServletRequest request, HttpServletResponse response) {
+    @Override protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
         dispatch(postRoutes, request, response);
     }
 
@@ -34,6 +35,17 @@ public final class DispatcherServlet extends HttpServlet {
                           HttpServletResponse response) {
         try {
             route(routes, request, response);
+        } catch (RuntimeException exception) {
+            LOGGER.error("Unexpected request failure", exception);
+            if (response.isCommitted()) return;
+            try {
+                response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+                response.setContentType("text/html;charset=UTF-8");
+                response.getWriter().write("<!doctype html><html lang='uk'><meta charset='UTF-8'><title>Помилка</title><p>Сталася внутрішня помилка.</p>");
+            } catch (IOException writeFailure) {
+                exception.addSuppressed(writeFailure);
+                LOGGER.error("Could not write generic error response", exception);
+            }
         } catch (ServletException exception) {
             LOGGER.error("Servlet request failed", exception);
             if (response.isCommitted()) return;
@@ -49,7 +61,26 @@ public final class DispatcherServlet extends HttpServlet {
     private void route(Map<String, WebController> routes, HttpServletRequest request,
                        HttpServletResponse response) throws ServletException {
         String path = request.getRequestURI().substring(request.getContextPath().length());
+        int matrixParameter = path.indexOf(';');
+        if (matrixParameter >= 0) path = path.substring(0, matrixParameter);
+        if (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
+        if ("/".equals(path) && "GET".equalsIgnoreCase(request.getMethod())) {
+            try {
+                var session = request.getSession(false);
+                boolean authenticated = session != null && session.getAttribute(AuthFilter.USER_ID_ATTRIBUTE) != null;
+                response.sendRedirect(request.getContextPath() + (authenticated ? "/dashboard" : "/login"));
+            } catch (IOException exception) {
+                throw new ServletException("Could not redirect root request", exception);
+            }
+            return;
+        }
         WebController controller = routes.get(path);
+        if (controller == null) {
+            String requestedPath = path;
+            controller = routes.entrySet().stream().filter(entry -> entry.getKey().endsWith("/*"))
+                    .filter(entry -> requestedPath.startsWith(entry.getKey().substring(0, entry.getKey().length() - 1)))
+                    .map(Map.Entry::getValue).findFirst().orElse(null);
+        }
         if (controller == null) {
             try {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
