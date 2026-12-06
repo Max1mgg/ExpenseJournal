@@ -1,10 +1,14 @@
 package ua.expensetracker.service;
 
-import java.util.Objects;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicLong;
+import ua.expensetracker.exception.ValidationException;
 import ua.expensetracker.model.Category;
 import ua.expensetracker.model.Expense;
 import ua.expensetracker.model.ExpenseStatus;
@@ -12,87 +16,161 @@ import ua.expensetracker.model.Money;
 import ua.expensetracker.model.Wallet;
 import ua.expensetracker.repository.Repository;
 
-/** Coordinates the first in-memory expense creation use case. */
+/** Expense use cases. Every change of a CONFIRMED expense also changes the wallet balance. */
 public final class ExpenseService {
-    private final Repository<Expense> expenses;
-    private final Repository<Wallet> wallets;
-    private final Repository<Category> categories;
-    private final AtomicLong nextId;
+    private static final BigDecimal MAX_AMOUNT = new BigDecimal("1000000000");
 
-    public ExpenseService(Repository<Expense> expenses, Repository<Wallet> wallets) {
-        this(expenses, wallets, null);
+    private final Repository<Expense> expenses;
+    private final Repository<Category> categories;
+    private final WalletService walletService;
+    private final AtomicLong nextId;
+    private final Clock clock;
+
+    public ExpenseService(Repository<Expense> expenses, Repository<Wallet> wallets) { this(expenses, wallets, null); }
+
+    public ExpenseService(Repository<Expense> expenses, Repository<Wallet> wallets, Repository<Category> categories) {
+        this(expenses, wallets, categories, Clock.systemDefaultZone());
     }
 
     public ExpenseService(Repository<Expense> expenses, Repository<Wallet> wallets,
-                          Repository<Category> categories) {
-        this.expenses = Objects.requireNonNull(expenses);
-        this.wallets = Objects.requireNonNull(wallets);
-        this.categories = categories;
-        nextId = new AtomicLong(expenses.findAll().stream().mapToLong(Expense::id).max().orElse(0) + 1);
+                          Repository<Category> categories, Clock clock) {
+        this(expenses, categories, new WalletService(wallets), clock);
     }
 
-    public List<Expense> findForUser(long userId) {
-        return expenses.findAll().stream().filter(expense -> expense.userId() == userId).toList();
+    public ExpenseService(Repository<Expense> expenses, Repository<Category> categories,
+                          WalletService walletService, Clock clock) {
+        this.expenses = Objects.requireNonNull(expenses);
+        this.categories = categories;
+        this.walletService = Objects.requireNonNull(walletService);
+        this.clock = Objects.requireNonNull(clock);
+        this.nextId = new AtomicLong(expenses.findAll().stream().mapToLong(Expense::id).max().orElse(0) + 1);
+    }
+
+    public WalletService walletService() { return walletService; }
+
+    public List<Expense> findForUser(long userId) { return expenses.findByUserId(userId); }
+
+    public String currencyForUser(long userId) {
+        return walletService.findPrimary(userId).map(w -> w.currency().getCurrencyCode()).orElse("UAH");
     }
 
     public List<Category> categoriesForUser(long userId) {
         if (categories == null) throw new IllegalStateException("Category repository is not configured");
-        return categories.findAll().stream().filter(category -> category.userId() == userId).toList();
+        return categories.findByUserId(userId);
     }
 
-    public Expense addForUser(long userId, BigDecimal amount, LocalDate date,
-                              long categoryId, String description) {
-        if (categories == null) throw new IllegalStateException("Category repository is not configured");
-        Category category = categories.findById(categoryId)
-                .filter(item -> item.userId() == userId)
-                .orElseThrow(() -> new IllegalArgumentException("Select one of your categories"));
-        Wallet wallet = wallets.findById(userId).filter(item -> item.userId() == userId)
-                .orElseThrow(() -> new IllegalArgumentException("Wallet not found"));
-        Expense expense = Expense.builder().id(nextId.getAndIncrement()).userId(userId).walletId(wallet.id())
+    public Expense addForUser(long userId, BigDecimal amount, LocalDate date, long categoryId, String description) {
+        requireAmount(amount);
+        requireNotFuture(date);
+        requireDescription(description);
+        Category category = ownedCategory(userId, categoryId);
+        Wallet wallet = walletService.primaryWallet(userId);
+        return add(Expense.builder().id(nextId.getAndIncrement()).userId(userId).walletId(wallet.id())
                 .money(new Money(amount, wallet.currency())).date(date).category(category)
-                .description(description).build();
-        return add(expense);
+                .description(description).build());
     }
 
     public Expense add(Expense expense) {
         Objects.requireNonNull(expense, "expense");
-        Wallet wallet = wallets.findById(expense.walletId())
-                .orElseThrow(() -> new IllegalArgumentException("Wallet not found"));
-        if (wallet.userId() != expense.userId()) throw new IllegalArgumentException("Wallet belongs to another user");
-        if (!wallet.currency().equals(expense.money().currency())) throw new IllegalArgumentException("Currency mismatch");
-        boolean withdraw = expense.status() == ExpenseStatus.CONFIRMED;
-        if (withdraw) wallet.withdraw(expense.money());
+        requireNotFuture(expense.date());
+        requireAmount(expense.money().amount());
+        Wallet wallet = walletService.require(expense.walletId());
+        if (wallet.userId() != expense.userId()) throw new ValidationException("Гаманець належить іншому користувачу");
+        if (!wallet.currency().equals(expense.money().currency()))
+            throw new ValidationException("Валюта витрати не відповідає валюті гаманця");
+        boolean charge = affectsBalance(expense);
+        if (charge) walletService.withdraw(wallet.id(), expense.money());
         try {
-            if (withdraw) wallets.save(wallet);
             return expenses.save(expense);
         } catch (RuntimeException failure) {
-            if (withdraw) {
-                wallet.deposit(expense.money());
-                try {
-                    wallets.save(wallet);
-                } catch (RuntimeException rollbackFailure) {
-                    failure.addSuppressed(rollbackFailure);
-                }
-            }
+            if (charge) walletService.refund(wallet.id(), expense.money());
             throw failure;
         }
     }
 
     public boolean remove(long expenseId) {
-        Expense expense = expenses.findById(expenseId).orElse(null);
-        if (expense == null) return false;
-        if (expense.status() == ExpenseStatus.CONFIRMED) {
-            Wallet wallet = wallets.findById(expense.walletId()).orElseThrow();
-            wallet.deposit(expense.money());
-            wallets.save(wallet);
-            if (!expenses.deleteById(expenseId)) {
-                wallet.withdraw(expense.money());
-                wallets.save(wallet);
-                return false;
-            }
-        } else if (!expenses.deleteById(expenseId)) {
-            return false;
+        return expenses.findById(expenseId).map(this::delete).orElse(false);
+    }
+
+    public boolean removeForUser(long userId, long expenseId) {
+        return expenses.findById(expenseId).filter(e -> e.userId() == userId).map(this::delete).orElse(false);
+    }
+
+    public int removeManyForUser(long userId, Collection<Long> expenseIds) {
+        if (expenseIds == null || expenseIds.isEmpty()) throw new ValidationException("Оберіть хоча б одну витрату");
+        int removed = 0;
+        for (Long id : new LinkedHashSet<>(expenseIds)) if (id != null && removeForUser(userId, id)) removed++;
+        return removed;
+    }
+
+    public Expense repeatForUser(long userId, long expenseId) {
+        Expense source = requireOwnedExpense(userId, expenseId);
+        return add(copy(source, nextId.getAndIncrement(), source.money(), LocalDate.now(clock),
+                source.category(), source.description(), ExpenseStatus.CONFIRMED));
+    }
+
+    public Expense updateForUser(long userId, long expenseId, BigDecimal amount, LocalDate date,
+                                 long categoryId, String description) {
+        requireAmount(amount);
+        requireNotFuture(date);
+        requireDescription(description);
+        Expense source = requireOwnedExpense(userId, expenseId);
+        Category category = ownedCategory(userId, categoryId);
+        Wallet wallet = walletService.require(source.walletId());
+        if (wallet.userId() != userId) throw new ValidationException("Гаманець не знайдено");
+        Expense updated = copy(source, expenseId, new Money(amount, wallet.currency()), date, category,
+                description, source.status());
+        boolean charged = affectsBalance(source);
+        if (charged) walletService.adjust(wallet.id(), source.money(), updated.money());
+        try {
+            return expenses.save(updated);
+        } catch (RuntimeException failure) {
+            if (charged) walletService.adjust(wallet.id(), updated.money(), source.money());
+            throw failure;
         }
+    }
+
+    private boolean delete(Expense expense) {
+        if (!expenses.deleteById(expense.id())) return false;
+        if (affectsBalance(expense)) walletService.refund(expense.walletId(), expense.money());
         return true;
+    }
+
+    private static boolean affectsBalance(Expense expense) { return expense.status() == ExpenseStatus.CONFIRMED; }
+
+    private Category ownedCategory(long userId, long categoryId) {
+        if (categories == null) throw new IllegalStateException("Category repository is not configured");
+        return categories.findById(categoryId).filter(c -> c.userId() == userId)
+                .orElseThrow(() -> new ValidationException("Оберіть одну зі своїх категорій"));
+    }
+
+    private Expense requireOwnedExpense(long userId, long expenseId) {
+        return expenses.findById(expenseId).filter(e -> e.userId() == userId)
+                .orElseThrow(() -> new ValidationException("Витрату не знайдено"));
+    }
+
+    private static void requireAmount(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) throw new ValidationException("Сума має бути більшою за нуль");
+        if (amount.compareTo(MAX_AMOUNT) > 0) throw new ValidationException("Сума не може перевищувати 1 000 000 000");
+        if (amount.stripTrailingZeros().scale() > 2) throw new ValidationException("Сума може мати не більше двох знаків після коми");
+    }
+
+    private static void requireDescription(String description) {
+        if (description != null && description.trim().length() > 255)
+            throw new ValidationException("Опис не може бути довшим за 255 символів");
+    }
+
+    private void requireNotFuture(LocalDate date) {
+        Objects.requireNonNull(date, "date");
+        if (date.isAfter(LocalDate.now(clock))) throw new ValidationException("Дата не може бути в майбутньому");
+    }
+
+    private static Expense copy(Expense source, Long id, Money money, LocalDate date, Category category,
+                                String description, ExpenseStatus status) {
+        Expense.Builder builder = Expense.builder().id(id).userId(source.userId()).walletId(source.walletId())
+                .money(money).date(date).category(category).description(description).status(status)
+                .tags(source.tags()).counterparty(source.counterparty()).location(source.location());
+        if (source.subcategoryId() != null) builder.subcategoryId(source.subcategoryId());
+        return builder.build();
     }
 }

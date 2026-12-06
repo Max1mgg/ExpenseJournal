@@ -18,7 +18,48 @@ import ua.expensetracker.repository.Repository;
 
 class ExpenseServiceTest {
     @Test
-    void savesExpenseAndUpdatesWalletBalance() {
+    void resolvesTheUsersWalletByOwnerInsteadOfAssumingMatchingIds() {
+        var uah = Currency.getInstance("UAH");
+        var expenses = new InMemoryRepository<Expense>();
+        var wallets = new InMemoryRepository<Wallet>();
+        var categories = new InMemoryRepository<Category>();
+        wallets.save(new Wallet(71L, 7L, "Primary", uah, new Money(new BigDecimal("100.00"), uah)));
+        categories.save(new Category(17L, 7L, null, "Food"));
+        Expense result = new ExpenseService(expenses, wallets, categories)
+                .addForUser(7L, new BigDecimal("12.50"), LocalDate.now(), 17L, "Lunch");
+        assertThat(result.walletId()).isEqualTo(71L);
+        assertThat(expenses.findById(result.id())).contains(result);
+        assertThat(wallets.findById(71L).orElseThrow().balance().amount()).isEqualByComparingTo("87.50");
+    }
+
+    @Test
+    void removeManyForUserDeletesOnlyOwnedExpenses() {
+        Currency uah = Currency.getInstance("UAH");
+        InMemoryRepository<Expense> expenses = new InMemoryRepository<>();
+        InMemoryRepository<Wallet> wallets = new InMemoryRepository<>();
+        Wallet wallet = new Wallet(1L, 1L, "Готівка", uah, new Money(new BigDecimal("100"), uah));
+        wallets.save(wallet);
+        Category firstCategory = new Category(1L, 1L, null, "Їжа");
+        Category secondCategory = new Category(2L, 2L, null, "Транспорт");
+        expenses.save(expense(1L, 1L, firstCategory));
+        expenses.save(expense(2L, 1L, firstCategory));
+        expenses.save(expense(3L, 1L, firstCategory));
+        expenses.save(expense(4L, 2L, secondCategory));
+        ExpenseService service = new ExpenseService(expenses, wallets);
+
+        assertThat(service.removeManyForUser(1L, List.of(1L, 2L, 4L, 99L, 1L))).isEqualTo(2);
+        assertThat(expenses.findAll()).extracting(Expense::id).containsExactlyInAnyOrder(3L, 4L);
+        assertThat(wallet.balance().amount()).isEqualByComparingTo("120.00");
+        assertThatThrownBy(() -> service.removeManyForUser(1L, List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Оберіть хоча б одну витрату");
+        assertThatThrownBy(() -> service.removeManyForUser(1L, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Оберіть хоча б одну витрату");
+    }
+
+    @Test
+    void savesExpenseAndDebitsWalletBalance() {
         Currency uah = Currency.getInstance("UAH");
         InMemoryRepository<Expense> expenses = new InMemoryRepository<>();
         InMemoryRepository<Wallet> wallets = new InMemoryRepository<>();
@@ -37,7 +78,7 @@ class ExpenseServiceTest {
     }
 
     @Test
-    void refusesExpenseWhenBalanceIsTooSmall() {
+    void rejectsExpenseWhenItsAmountExceedsWalletBalance() {
         Currency uah = Currency.getInstance("UAH");
         InMemoryRepository<Expense> expenses = new InMemoryRepository<>();
         InMemoryRepository<Wallet> wallets = new InMemoryRepository<>();
@@ -47,12 +88,24 @@ class ExpenseServiceTest {
                 .money(new Money(BigDecimal.TEN, uah)).date(LocalDate.now())
                 .category(new Category(1L, 1L, null, "Їжа")).build();
 
-        assertThatThrownBy(() -> service.add(expense)).isInstanceOf(IllegalArgumentException.class);
-        assertThat(expenses.findAll()).isEmpty();
+        assertThatThrownBy(() -> service.add(expense)).hasMessageContaining("Недостатньо коштів");
+        assertThat(expenses.findById(1L)).isEmpty();
+        assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("1.00");
     }
 
     @Test
-    void restoresWalletBalanceWhenRepositorySaveFails() {
+    void walletBalanceRemainsUnchangedWhenWithdrawalExceedsBalance() {
+        Currency uah = Currency.getInstance("UAH");
+        Wallet wallet = new Wallet(1L, 1L, "Гаманець", uah, new Money(new BigDecimal("5.00"), uah));
+
+        assertThatThrownBy(() -> wallet.withdraw(new Money(new BigDecimal("7.00"), uah)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Недостатньо коштів");
+        assertThat(wallet.balance().amount()).isEqualByComparingTo("5.00");
+    }
+
+    @Test
+    void walletBalanceIsRolledBackWhenRepositorySaveFails() {
         Currency uah = Currency.getInstance("UAH");
         Repository<Expense> failingRepository = new Repository<>() {
             @Override public Expense save(Expense expense) { throw new IllegalStateException("simulated database failure"); }
@@ -70,5 +123,95 @@ class ExpenseServiceTest {
         assertThatThrownBy(() -> new ExpenseService(failingRepository, wallets).add(expense))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(wallet.balance().amount()).isEqualByComparingTo("50.00");
+    }
+
+    @Test
+    void rejectsAmountsWithMoreThanTwoFractionalDigits() {
+        Currency uah = Currency.getInstance("UAH");
+        InMemoryRepository<Expense> expenses = new InMemoryRepository<>();
+        InMemoryRepository<Wallet> wallets = new InMemoryRepository<>();
+        InMemoryRepository<Category> categories = new InMemoryRepository<>();
+        wallets.save(new Wallet(1L, 1L, "Main", uah, new Money(new BigDecimal("100"), uah)));
+        categories.save(new Category(1L, 1L, null, "Food"));
+        ExpenseService service = new ExpenseService(expenses, wallets, categories);
+
+        assertThatThrownBy(() -> service.addForUser(1L, new BigDecimal("0.004"), LocalDate.now(), 1L, "tiny"))
+                .hasMessage("Сума може мати не більше двох знаків після коми");
+        assertThatThrownBy(() -> service.addForUser(1L, new BigDecimal("1.234"), LocalDate.now(), 1L, "fraction"))
+                .hasMessage("Сума може мати не більше двох знаків після коми");
+        assertThat(expenses.findAll()).isEmpty();
+    }
+
+    @Test
+    void updatesConfirmedExpenseByApplyingBothIncreaseAndRefundDifferences() {
+        Currency uah = Currency.getInstance("UAH");
+        InMemoryRepository<Expense> expenses = new InMemoryRepository<>();
+        InMemoryRepository<Wallet> wallets = new InMemoryRepository<>();
+        InMemoryRepository<Category> categories = new InMemoryRepository<>();
+        wallets.save(new Wallet(1L, 1L, "Main", uah, new Money(new BigDecimal("100"), uah)));
+        categories.save(new Category(1L, 1L, null, "Food"));
+        ExpenseService service = new ExpenseService(expenses, wallets, categories);
+        Expense added = service.addForUser(1L, new BigDecimal("30"), LocalDate.now(), 1L, "Meal");
+        assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("70.00");
+
+        service.updateForUser(1L, added.id(), new BigDecimal("20"), LocalDate.now(), 1L, "Smaller meal");
+        assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("80.00");
+        service.updateForUser(1L, added.id(), new BigDecimal("25"), LocalDate.now(), 1L, "Larger meal");
+        assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("75.00");
+        assertThat(service.removeForUser(1L, added.id())).isTrue();
+        assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    void rejectsAnExpenseOwnedByAnotherUser() {
+        Currency uah = Currency.getInstance("UAH");
+        InMemoryRepository<Expense> expenses = new InMemoryRepository<>();
+        InMemoryRepository<Wallet> wallets = new InMemoryRepository<>();
+        wallets.save(new Wallet(1L, 1L, "Main", uah, new Money(BigDecimal.ZERO, uah)));
+        ExpenseService service = new ExpenseService(expenses, wallets);
+        Expense foreign = Expense.builder().id(1L).userId(2L).walletId(1L)
+                .money(new Money(BigDecimal.ONE, uah)).date(LocalDate.now())
+                .category(new Category(2L, 2L, null, "Food")).build();
+
+        assertThatThrownBy(() -> service.add(foreign)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(expenses.findAll()).isEmpty();
+    }
+
+    @Test
+    void editDeleteAndRepeatOperateOnlyOnTheOwnersExpenses() {
+        Currency uah = Currency.getInstance("UAH");
+        InMemoryRepository<Expense> expenses = new InMemoryRepository<>();
+        InMemoryRepository<Wallet> wallets = new InMemoryRepository<>();
+        InMemoryRepository<Category> categories = new InMemoryRepository<>();
+        wallets.save(new Wallet(1L, 1L, "Main", uah, new Money(new BigDecimal("100"), uah)));
+        Category category = new Category(1L, 1L, null, "Food");
+        categories.save(category);
+        Expense original = Expense.builder().id(1L).userId(1L).walletId(1L).money(new Money(BigDecimal.TEN, uah))
+                .date(LocalDate.now().minusDays(1)).category(category).description("Lunch").build();
+        expenses.save(original);
+        ExpenseService service = new ExpenseService(expenses, wallets, categories);
+
+        assertThatThrownBy(() -> service.updateForUser(2L, 1L, BigDecimal.ONE, LocalDate.now(), 1L, "Other"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(service.removeForUser(2L, 1L)).isFalse();
+        assertThatThrownBy(() -> service.repeatForUser(2L, 1L)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(expenses.findById(1L)).contains(original);
+
+        Expense edited = service.updateForUser(1L, 1L, new BigDecimal("12.50"), LocalDate.now(), 1L, "Dinner");
+        assertThat(edited.money().amount()).isEqualByComparingTo("12.50");
+        assertThat(edited.description()).isEqualTo("Dinner");
+        assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("97.50");
+        Expense repeated = service.repeatForUser(1L, 1L);
+        assertThat(repeated.id()).isNotEqualTo(1L);
+        assertThat(repeated.date()).isEqualTo(LocalDate.now());
+        assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("85.00");
+        assertThat(service.removeForUser(1L, 1L)).isTrue();
+        assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("97.50");
+    }
+
+    private static Expense expense(long id, long userId, Category category) {
+        Currency uah = Currency.getInstance("UAH");
+        return Expense.builder().id(id).userId(userId).walletId(userId)
+                .money(new Money(BigDecimal.TEN, uah)).date(LocalDate.now()).category(category).build();
     }
 }
