@@ -14,9 +14,11 @@ import ua.expensetracker.model.Category;
 import ua.expensetracker.model.Expense;
 import ua.expensetracker.model.Money;
 
+/** Перевіряє формування резервного CSV-файлу з витратами. */
 class BackupServiceTest {
     @TempDir Path directory;
 
+    /** Переконується, що резервна копія створюється з екранованою категорією та сумою. */
     @Test
     void writesCsvBackupUsingNio() throws Exception {
         Expense expense = Expense.builder().id(1L).userId(1L).walletId(1L)

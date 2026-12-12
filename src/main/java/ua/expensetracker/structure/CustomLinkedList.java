@@ -5,14 +5,7 @@ import java.util.Iterator;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 
-/**
- * Doubly linked list with an optional fixed capacity.
- * When full, appending an element evicts the oldest (first) element.
- * The default capacity of 20 is intended for a recent-actions history.
- * This collection is not thread-safe.
- *
- * @param <E> element type
- */
+/** Реалізує двобічний список фіксованої місткості, який вилучає найстарший елемент при переповненні. */
 public final class CustomLinkedList<E> extends AbstractCollection<E> {
 
     public static final int DEFAULT_CAPACITY = 20;
@@ -22,10 +15,12 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
     private Node<E> last;
     private int size;
 
+    /** Створює список із типовою місткістю. */
     public CustomLinkedList() {
         this(DEFAULT_CAPACITY);
     }
 
+    /** Створює список із заданою додатною місткістю. */
     public CustomLinkedList(int capacity) {
         if (capacity < 1) {
             throw new IllegalArgumentException("Capacity must be positive");
@@ -33,29 +28,35 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         this.capacity = capacity;
     }
 
+    /** Повертає максимальну місткість списку. */
     public int capacity() {
         return capacity;
     }
 
-    /** Appends, evicting the oldest item if the list is full. */
+    /** Додає елемент у кінець і вилучає найстарший, якщо список переповнений. */
     @Override
     public boolean add(E element) {
         addLast(element);
         return true;
     }
 
+    /** Додає елемент на початок і дотримується обмеження місткості. */
     public void addFirst(E element) {
         Node<E> node = new Node<>(element);
         linkFirst(node);
-        enforceCapacity();
+        if (size > capacity) {
+            unlink(last);
+        }
     }
 
+    /** Додає елемент у кінець і дотримується обмеження місткості. */
     public void addLast(E element) {
         Node<E> node = new Node<>(element);
         linkLast(node);
         enforceCapacity();
     }
 
+    /** Додає елемент у кінець і повертає дескриптор для швидкого доступу до нього. */
     Handle<E> addLastAndGetHandle(E element) {
         Node<E> node = new Node<>(element);
         Handle<E> handle = new Handle<>(this, node);
@@ -65,6 +66,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         return handle;
     }
 
+    /** Переміщує елемент, знайдений за дескриптором, у кінець списку. */
     void moveToLast(Handle<E> handle) {
         Node<E> node = requireNode(handle);
         if (node == last) {
@@ -74,10 +76,12 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         linkLastLinks(node);
     }
 
+    /** Вилучає елемент, на який посилається дескриптор. */
     E remove(Handle<E> handle) {
         return unlink(requireNode(handle));
     }
 
+    /** Вставляє елемент за індексом і зберігає обмеження місткості. */
     public void add(int index, E element) {
         checkPositionIndex(index);
         if (index == size) {
@@ -95,16 +99,19 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         }
     }
 
+    /** Повертає елемент за індексом. */
     public E get(int index) {
         checkElementIndex(index);
         return nodeAt(index).value;
     }
 
+    /** Вилучає та повертає елемент за індексом. */
     public E remove(int index) {
         checkElementIndex(index);
         return unlink(nodeAt(index));
     }
 
+    /** Вилучає перший елемент, рівний переданому значенню. */
     @Override
     public boolean remove(Object value) {
         for (Node<E> node = first; node != null; node = node.next) {
@@ -116,6 +123,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         return false;
     }
 
+    /** Вилучає та повертає перший елемент списку. */
     public E removeFirst() {
         if (first == null) {
             throw new NoSuchElementException("List is empty");
@@ -123,6 +131,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         return unlink(first);
     }
 
+    /** Вилучає та повертає останній елемент списку. */
     public E removeLast() {
         if (last == null) {
             throw new NoSuchElementException("List is empty");
@@ -130,6 +139,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         return unlink(last);
     }
 
+    /** Повертає перший елемент списку. */
     public E first() {
         if (first == null) {
             throw new NoSuchElementException("List is empty");
@@ -137,6 +147,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         return first.value;
     }
 
+    /** Повертає останній елемент списку. */
     public E last() {
         if (last == null) {
             throw new NoSuchElementException("List is empty");
@@ -144,11 +155,13 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         return last.value;
     }
 
+    /** Повертає кількість елементів у списку. */
     @Override
     public int size() {
         return size;
     }
 
+    /** Вилучає всі елементи зі списку. */
     @Override
     public void clear() {
         first = null;
@@ -156,17 +169,20 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         size = 0;
     }
 
+    /** Повертає ітератор, який обходить список від початку до кінця. */
     @Override
     public Iterator<E> iterator() {
         return new Iterator<>() {
             private Node<E> next = first;
             private Node<E> lastReturned;
 
+            /** Перевіряє, чи залишилися елементи для обходу. */
             @Override
             public boolean hasNext() {
                 return next != null;
             }
 
+            /** Повертає наступний елемент або повідомляє про завершення обходу. */
             @Override
             public E next() {
                 if (next == null) {
@@ -177,6 +193,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
                 return lastReturned.value;
             }
 
+            /** Вилучає останній елемент, повернутий цим ітератором. */
             @Override
             public void remove() {
                 if (lastReturned == null) {
@@ -188,12 +205,14 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         };
     }
 
+    /** Вилучає найстарший елемент, якщо список перевищив місткість. */
     private void enforceCapacity() {
         if (size > capacity) {
             unlink(first);
         }
     }
 
+    /** Додає вузол перед поточним першим елементом. */
     private void linkFirst(Node<E> node) {
         Node<E> oldFirst = first;
         node.next = oldFirst;
@@ -206,11 +225,13 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         size++;
     }
 
+    /** Додає вузол у кінець і збільшує розмір списку. */
     private void linkLast(Node<E> node) {
         linkLastLinks(node);
         size++;
     }
 
+    /** Вставляє вузол у кінець, оновлюючи лише посилання. */
     private void linkLastLinks(Node<E> node) {
         Node<E> oldLast = last;
         node.previous = oldLast;
@@ -223,6 +244,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         }
     }
 
+    /** Вставляє вузол безпосередньо перед заданим наступником. */
     private void linkBefore(Node<E> node, Node<E> successor) {
         Node<E> predecessor = successor.previous;
         node.previous = predecessor;
@@ -236,6 +258,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         size++;
     }
 
+    /** Від’єднує вузол і повертає його значення. */
     private E unlink(Node<E> node) {
         unlinkLinks(node);
         size--;
@@ -249,6 +272,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         return value;
     }
 
+    /** Вилучає вузол із ланцюжка, не змінюючи лічильник розміру. */
     private void unlinkLinks(Node<E> node) {
         Node<E> predecessor = node.previous;
         Node<E> successor = node.next;
@@ -264,6 +288,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         }
     }
 
+    /** Перевіряє, що дескриптор належить цьому списку та ще посилається на вузол. */
     private Node<E> requireNode(Handle<E> handle) {
         Objects.requireNonNull(handle, "handle");
         if (handle.owner != this || handle.node == null) {
@@ -272,6 +297,7 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         return handle.node;
     }
 
+    /** Знаходить вузол за індексом, починаючи з найближчого кінця списку. */
     private Node<E> nodeAt(int index) {
         if (index < size / 2) {
             Node<E> node = first;
@@ -287,33 +313,39 @@ public final class CustomLinkedList<E> extends AbstractCollection<E> {
         return node;
     }
 
+    /** Перевіряє, що індекс посилається на наявний елемент. */
     private void checkElementIndex(int index) {
         if (index < 0 || index >= size) {
             throw new IndexOutOfBoundsException("Index: " + index + ", size: " + size);
         }
     }
 
+    /** Перевіряє індекс позиції, куди можна вставити елемент. */
     private void checkPositionIndex(int index) {
         if (index < 0 || index > size) {
             throw new IndexOutOfBoundsException("Index: " + index + ", size: " + size);
         }
     }
 
+    /** Зберігає елемент списку та посилання на сусідні вузли. */
     private static final class Node<E> {
         private E value;
         private Node<E> previous;
         private Node<E> next;
         private Handle<E> handle;
 
+        /** Створює вузол для переданого значення. */
         private Node(E value) {
             this.value = value;
         }
     }
 
+    /** Дозволяє знайти вузол списку без повторного пошуку за значенням. */
     static final class Handle<E> {
         private final CustomLinkedList<E> owner;
         private Node<E> node;
 
+        /** Створює дескриптор вузла та списку-власника. */
         private Handle(CustomLinkedList<E> owner, Node<E> node) {
             this.owner = owner;
             this.node = node;

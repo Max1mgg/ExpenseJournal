@@ -8,7 +8,9 @@ import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Properties;
 
+/** Завантажує конфігураційні властивості з UTF-8 файлу. */
 public final class ConfigLoader {
+    /** Зчитує властивості з вказаного файлу конфігурації. */
     public Properties load(Path path) throws IOException {
         Objects.requireNonNull(path, "path");
         Properties properties = new Properties();

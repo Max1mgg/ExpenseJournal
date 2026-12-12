@@ -8,7 +8,9 @@ import java.util.Currency;
 import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
+/** Перевіряє форматування дат і сум відповідно до української локалі. */
 class LocaleFormatTest {
+    /** Перевіряє локалізоване відображення дати та суми у гривнях. */
     @Test
     void formatsDateAndMoneyForSelectedLocale() {
         LocaleFormat format = new LocaleFormat(Locale.forLanguageTag("uk-UA"));

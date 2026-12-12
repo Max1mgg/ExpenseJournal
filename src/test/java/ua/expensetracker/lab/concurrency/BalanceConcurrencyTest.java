@@ -13,7 +13,9 @@ import ua.expensetracker.service.WalletTransferService;
 import java.math.BigDecimal;
 import java.util.Currency;
 
+/** Перевіряє демонстрації конкурентного оновлення та синхронізації балансів. */
 class BalanceConcurrencyTest {
+    /** Порівнює втрату оновлення без синхронізації з атомарним лічильником. */
     @Test
     void barrierMakesLostUpdateRepeatableAndAtomicCounterKeepsBoth() throws Exception {
         RaceConditionDemo demo = new RaceConditionDemo();
@@ -38,6 +40,7 @@ class BalanceConcurrencyTest {
         }
     }
 
+    /** Перевіряє, що одночасні перекази у протилежних напрямках завершуються без взаємного блокування. */
     @Test
     void oppositeTransfersFinishWhenWalletLocksUseOneOrder() throws Exception {
         Currency uah = Currency.getInstance("UAH");

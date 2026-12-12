@@ -5,6 +5,7 @@ import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
+/** Містить суму, дату, категорію та додаткові дані запису про витрату. */
 public final class Expense extends BaseEntity {
     private final long userId;
     private final long walletId;
@@ -18,14 +19,15 @@ public final class Expense extends BaseEntity {
     private final Set<Tag> tags;
     private ExpenseStatus status;
 
+    /** Створює витрату з полів конструктора після перевірки бізнес-обмежень. */
     private Expense(Builder builder) {
         super(builder.id);
         if (builder.userId < 1 || builder.walletId < 1) throw new IllegalArgumentException("Owner and wallet are required");
         userId = builder.userId;
         walletId = builder.walletId;
         money = Objects.requireNonNull(builder.money, "money");
-        if (money.amount().signum() <= 0 || money.amount().compareTo(new java.math.BigDecimal("1000000000")) > 0) {
-            throw new IllegalArgumentException("Expense amount must be positive and at most 1,000,000,000");
+        if (money.amount().signum() <= 0) {
+            throw new IllegalArgumentException("Expense amount must be positive");
         }
         date = Objects.requireNonNull(builder.date, "date");
         category = Objects.requireNonNull(builder.category, "category");
@@ -51,6 +53,7 @@ public final class Expense extends BaseEntity {
         }
     }
 
+    /** Обрізає текстове поле до межі довжини та перетворює порожній рядок на null. */
     private static String limited(String value, int max, String field) {
         if (value == null) return null;
         String clean = value.trim();
@@ -58,24 +61,38 @@ public final class Expense extends BaseEntity {
         return clean.isEmpty() ? null : clean;
     }
 
+    /** Створює будівельник для налаштування нової витрати. */
     public static Builder builder() { return new Builder(); }
+    /** Повертає ідентифікатор власника витрати. */
     public long userId() { return userId; }
+    /** Повертає ідентифікатор гаманця витрати. */
     public long walletId() { return walletId; }
+    /** Повертає грошову суму витрати. */
     public Money money() { return money; }
+    /** Повертає дату витрати. */
     public LocalDate date() { return date; }
+    /** Повертає основну категорію витрати. */
     public Category category() { return category; }
+    /** Повертає ідентифікатор підкатегорії або null. */
     public Long subcategoryId() { return subcategoryId; }
+    /** Повертає опис витрати або null. */
     public String description() { return description; }
+    /** Повертає контрагента витрати або null. */
     public String counterparty() { return counterparty; }
+    /** Повертає місце витрати або null. */
     public String location() { return location; }
+    /** Повертає незмінний набір тегів витрати. */
     public Set<Tag> tags() { return tags; }
+    /** Повертає поточний статус витрати. */
     public ExpenseStatus status() { return status; }
 
+    /** Позначає витрату скасованою, якщо вона ще не була скасована. */
     public void cancel() {
         if (status == ExpenseStatus.CANCELLED) throw new IllegalStateException("Cancelled expense is final");
         status = ExpenseStatus.CANCELLED;
     }
 
+    /** Накопичує перевірені поля для створення об’єкта витрати. */
     public static final class Builder {
         private Long id;
         private long userId;
@@ -91,20 +108,35 @@ public final class Expense extends BaseEntity {
         private final Set<Tag> tags = new LinkedHashSet<>();
         private ExpenseStatus status = ExpenseStatus.CONFIRMED;
 
+        /** Встановлює ідентифікатор витрати. */
         public Builder id(Long value) { id = value; return this; }
+        /** Встановлює ідентифікатор власника витрати. */
         public Builder userId(long value) { userId = value; return this; }
+        /** Встановлює ідентифікатор гаманця витрати. */
         public Builder walletId(long value) { walletId = value; return this; }
+        /** Встановлює суму та валюту витрати. */
         public Builder money(Money value) { money = value; return this; }
+        /** Встановлює дату витрати. */
         public Builder date(LocalDate value) { date = value; return this; }
+        /** Встановлює основну категорію витрати. */
         public Builder category(Category value) { category = value; return this; }
+        /** Встановлює ідентифікатор підкатегорії та очищує об’єкт підкатегорії. */
         public Builder subcategoryId(Long value) { subcategoryId = value; subcategory = null; return this; }
+        /** Встановлює об’єкт підкатегорії та синхронізує його ідентифікатор. */
         public Builder subcategory(Category value) { subcategory = Objects.requireNonNull(value); subcategoryId = value.id(); return this; }
+        /** Встановлює текстовий опис витрати. */
         public Builder description(String value) { description = value; return this; }
+        /** Встановлює контрагента витрати. */
         public Builder counterparty(String value) { counterparty = value; return this; }
+        /** Встановлює місце витрати. */
         public Builder location(String value) { location = value; return this; }
+        /** Замінює наявні теги витрати переданим набором. */
         public Builder tags(Set<Tag> values) { tags.clear(); tags.addAll(values); return this; }
+        /** Додає тег до витрати. */
         public Builder addTag(Tag value) { tags.add(Objects.requireNonNull(value)); return this; }
+        /** Встановлює статус витрати. */
         public Builder status(ExpenseStatus value) { status = value; return this; }
+        /** Створює витрату з налаштованих полів. */
         public Expense build() { return new Expense(this); }
     }
 }

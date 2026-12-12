@@ -6,10 +6,13 @@ import java.io.IOException;
 import java.util.Objects;
 import ua.expensetracker.service.UserService;
 
+/** Обробляє вхід користувача та відображає форму автентифікації. */
 public final class LoginController implements WebController {
     private final UserService users;
+    /** Створює контролер входу для сервісу користувачів. */
     public LoginController(UserService users) { this.users = Objects.requireNonNull(users); }
 
+    /** Відображає форму входу або автентифікує користувача за POST-запитом. */
     @Override public void handle(HttpServletRequest request, HttpServletResponse response) throws IOException {
         if ("GET".equalsIgnoreCase(request.getMethod())) {
             var session = request.getSession(false);

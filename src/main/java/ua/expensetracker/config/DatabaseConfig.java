@@ -9,6 +9,7 @@ import java.lang.reflect.Proxy;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/** Надає пул підключень до бази даних і створює схему таблиць. */
 public class DatabaseConfig {
 
     private static final String URL = System.getProperty("expense.db.url",
@@ -21,6 +22,7 @@ public class DatabaseConfig {
     private static int createdConnections;
     private static boolean initialized = false;
 
+    /** Повертає проксі підключення з пулу або створює нове підключення. */
     public static synchronized Connection getConnection() throws SQLException {
         Connection physical = POOL.poll();
         if (physical == null && createdConnections < POOL_SIZE) {
@@ -42,6 +44,7 @@ public class DatabaseConfig {
         return pooled(physical);
     }
 
+    /** Обгортає фізичне підключення проксі, що повертає його до пулу при закритті. */
     private static Connection pooled(Connection physical) {
         AtomicBoolean returned = new AtomicBoolean();
         return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
@@ -56,6 +59,7 @@ public class DatabaseConfig {
                 });
     }
 
+    /** Створює необхідні таблиці програми, якщо вони ще не існують. */
     private static void initSchema(Connection conn) throws SQLException {
         try (Statement stmt = conn.createStatement()) {
             stmt.execute("""

@@ -14,7 +14,9 @@ import ua.expensetracker.model.Money;
 import ua.expensetracker.model.Wallet;
 import ua.expensetracker.repository.memory.InMemoryRepository;
 
+/** Перевіряє конкурентні поповнення, списання та валідацію сум гаманця. */
 class WalletServiceTest {
+    /** Переконується, що сто паралельних поповнень точно оновлюють баланс. */
     @Test
     void hundredParallelDepositsGiveExactBalance() throws Exception {
         Currency uah = Currency.getInstance("UAH");
@@ -32,6 +34,7 @@ class WalletServiceTest {
         }
     }
 
+    /** Перевіряє, що паралельні списання не створюють від’ємного балансу. */
     @Test
     void parallelWithdrawalsNeverMakeTheBalanceNegative() throws Exception {
         Currency uah = Currency.getInstance("UAH");
@@ -59,6 +62,7 @@ class WalletServiceTest {
         }
     }
 
+    /** Перевіряє валідацію поповнення та вибір гаманця з найменшим ідентифікатором. */
     @Test
     void depositValidatesAmountAndUsesTheLowestIdPrimaryWallet() {
         Currency uah = Currency.getInstance("UAH");
@@ -72,5 +76,25 @@ class WalletServiceTest {
                 .isInstanceOf(ValidationException.class).hasMessage("Сума поповнення має бути більшою за нуль");
         assertThatThrownBy(() -> service.deposit(1L, new BigDecimal("1.001")))
                 .isInstanceOf(ValidationException.class).hasMessage("Сума може мати не більше двох знаків після коми");
+    }
+
+    /** Перевіряє списання з основного гаманця та відхилення суми понад баланс. */
+    @Test
+    void withdrawFromPrimaryWalletValidatesAmountAndRejectsInsufficientBalance() {
+        Currency uah = Currency.getInstance("UAH");
+        InMemoryRepository<Wallet> wallets = new InMemoryRepository<>();
+        wallets.save(new Wallet(10L, 1L, "Main", uah, new Money(new BigDecimal("25.50"), uah)));
+        WalletService service = new WalletService(wallets);
+
+        service.withdrawFromPrimary(1L, new BigDecimal("10.25"));
+
+        assertThat(wallets.findById(10L).orElseThrow().balance().amount()).isEqualByComparingTo("15.25");
+        assertThatThrownBy(() -> service.withdrawFromPrimary(1L, new BigDecimal("20")))
+                .isInstanceOf(ValidationException.class).hasMessage("Недостатньо коштів на гаманці. Поповніть баланс");
+        assertThatThrownBy(() -> service.withdrawFromPrimary(1L, BigDecimal.ZERO))
+                .isInstanceOf(ValidationException.class).hasMessage("Сума зняття має бути більшою за нуль");
+        assertThatThrownBy(() -> service.withdrawFromPrimary(1L, new BigDecimal("1.001")))
+                .isInstanceOf(ValidationException.class).hasMessage("Сума може мати не більше двох знаків після коми");
+        assertThat(wallets.findById(10L).orElseThrow().balance().amount()).isEqualByComparingTo("15.25");
     }
 }

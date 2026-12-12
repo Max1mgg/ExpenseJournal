@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-/** Serves a fixed set of classpath assets; request paths are never resolved as filesystem paths. */
+/** Віддає обмежений набір ресурсів із classpath і не трактує URL як шляхи файлової системи. */
 public final class StaticResourceController implements WebController {
     private static final Map<String, String> ASSETS = Map.of(
             "app.css", "web/static/app.css",
@@ -19,6 +19,7 @@ public final class StaticResourceController implements WebController {
             "chart.js", "META-INF/resources/webjars/chart.js/4.4.7/dist/chart.umd.js");
     private static final ConcurrentMap<String, CachedAsset> CACHE = new ConcurrentHashMap<>();
 
+    /** Віддає статичний ресурс із перевіркою методу, кешу та умовного ETag-запиту. */
     @Override public void handle(HttpServletRequest request, HttpServletResponse response) throws IOException {
         if (!"GET".equalsIgnoreCase(request.getMethod()) && !"HEAD".equalsIgnoreCase(request.getMethod())) {
             response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
@@ -37,12 +38,14 @@ public final class StaticResourceController implements WebController {
         if (!"HEAD".equalsIgnoreCase(request.getMethod())) response.getOutputStream().write(body);
     }
 
+    /** Повертає ресурс із кешу або повідомляє, що його немає в дозволеному списку. */
     CachedAsset cachedAsset(String name) throws IOException {
         if (!ASSETS.containsKey(name)) return null;
         try { return CACHE.computeIfAbsent(name, this::loadAsset); }
         catch (UncheckedIOException exception) { throw exception.getCause(); }
     }
 
+    /** Завантажує ресурс із classpath і готує його тип вмісту та ETag. */
     private CachedAsset loadAsset(String name) {
         String resource = ASSETS.get(name);
         try (var input = getClass().getClassLoader().getResourceAsStream(resource)) {
@@ -55,8 +58,10 @@ public final class StaticResourceController implements WebController {
         }
     }
 
+    /** Зберігає байти ресурсу, його ETag і тип вмісту. */
     record CachedAsset(byte[] body, String etag, String contentType) { }
 
+    /** Обчислює SHA-256-хеш байтового масиву у шістнадцятковому форматі. */
     private static String sha256(byte[] bytes) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
         catch (NoSuchAlgorithmException exception) { throw new IllegalStateException("SHA-256 unavailable", exception); }

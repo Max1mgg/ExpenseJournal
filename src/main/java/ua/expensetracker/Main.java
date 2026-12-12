@@ -6,6 +6,7 @@ import ua.expensetracker.config.ApplicationContext;
 import ua.expensetracker.web.WebServer;
 import org.apache.catalina.startup.Tomcat;
 
+/** Запускає вебзастосунок і налаштовує його сховище та порт. */
 public final class Main {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Main.class);
@@ -13,10 +14,12 @@ public final class Main {
     private static final String APP_NAME = "Журнал витрат";
     private static final String DEV_VERSION = "dev";
 
+    /** Забороняє створювати екземпляри класу запуску. */
     private Main() {
 
     }
 
+    /** Ініціалізує застосунок, запускає Tomcat і очікує на його завершення. */
     public static void main(String[] args) {
         int port = parsePort(System.getenv().getOrDefault("PORT", "8080"));
         String requestedStorage = System.getenv("EXPENSE_STORAGE");
@@ -42,6 +45,7 @@ public final class Main {
         }
     }
 
+    /** Перетворює значення порту на число та перевіряє його допустимий діапазон. */
     static int parsePort(String value) {
         try {
             int port = Integer.parseInt(value);
@@ -52,12 +56,15 @@ public final class Main {
         }
     }
 
+    /** Формує банер із назвою застосунку, версією та версією Java. */
     static String banner() {
         return "%s v%s (Java %d)".formatted(APP_NAME, version(), Runtime.version().feature());
     }
 
+    /** Повертає локальну адресу, за якою доступний запущений сервер. */
     static String startupAddress(int port) { return "Відкрийте http://localhost:" + port; }
 
+    /** Повертає версію з метаданих пакета або значення для розробки. */
     static String version() {
         String implementationVersion = Main.class.getPackage().getImplementationVersion();
         return implementationVersion != null ? implementationVersion : DEV_VERSION;

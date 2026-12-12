@@ -12,13 +12,16 @@ import ua.expensetracker.model.Category;
 import ua.expensetracker.model.Expense;
 import ua.expensetracker.model.Money;
 
+/** Перевіряє перетворення валюти та форматування звіту декораторами. */
 class ReportDecoratorTest {
+    /** Створює тестову витрату в гривнях із назвою категорії, що містить кому. */
     private Expense expense() {
         return Expense.builder().id(1L).userId(1L).walletId(1L)
                 .money(new Money(new BigDecimal("100"), Currency.getInstance("UAH")))
                 .date(LocalDate.now()).category(new Category(1L, 1L, null, "Їжа, напої")).build();
     }
 
+    /** Перевіряє конвертацію суми та формування HTML- і CSV-представлень. */
     @Test
     void decoratorsConvertCurrencyAndFormatHtmlOrCsv() {
         Report converted = new CurrencyConverterDecorator(new BasicReport(List.of(expense())),

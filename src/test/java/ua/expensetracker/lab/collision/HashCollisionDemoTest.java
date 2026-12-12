@@ -6,8 +6,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import ua.expensetracker.structure.CustomHashMap;
 
+/** Перевіряє коректність хеш-таблиці, коли ключі мають однакові хеш-коди. */
 class HashCollisionDemoTest {
 
+    /** Переконується, що рівність розрізняє ключі навіть за наявності колізій. */
     @Test
     @DisplayName("Constant-hash categories remain distinguishable by equality")
     void collisionDoesNotBreakMapCorrectness() {

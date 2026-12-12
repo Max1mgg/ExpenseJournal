@@ -8,7 +8,7 @@ import java.util.Objects;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
-/** PBKDF2 password hashing with a fresh random salt for every password. */
+/** Хешує паролі алгоритмом PBKDF2 із новою випадковою сіллю для кожного пароля. */
 public final class PasswordHasher {
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
     private static final int ITERATIONS = 120_000;
@@ -16,6 +16,7 @@ public final class PasswordHasher {
     private static final int HASH_BITS = 256;
     private final SecureRandom random = new SecureRandom();
 
+    /** Створює випадкову сіль і повертає закодований хеш пароля. */
     public String hash(String password) {
         Objects.requireNonNull(password, "password");
         byte[] salt = new byte[SALT_BYTES];
@@ -25,6 +26,7 @@ public final class PasswordHasher {
                 + Base64.getEncoder().encodeToString(derived);
     }
 
+    /** Перевіряє пароль проти закодованого хешу без прямого порівняння секретів. */
     public boolean verify(String password, String encoded) {
         Objects.requireNonNull(password, "password");
         if (encoded == null) return false;
@@ -42,6 +44,7 @@ public final class PasswordHasher {
         }
     }
 
+    /** Обчислює похідний ключ пароля із заданими сіллю та кількістю ітерацій. */
     private byte[] derive(String password, byte[] salt, int iterations) {
         PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, iterations, HASH_BITS);
         try {

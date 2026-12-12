@@ -3,15 +3,18 @@ package ua.expensetracker.web;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
-/** Uses the shared visual system for sign-in and registration. */
+/** Формує сторінки входу й реєстрації у спільному оформленні застосунку. */
 final class AuthPageRenderer {
+    /** Забороняє створювати екземпляри класу зі статичними методами. */
     private AuthPageRenderer() { }
 
+    /** Рендерить сторінку автентифікації без додаткового інформаційного повідомлення. */
     static void render(HttpServletResponse response, String context, boolean registration, String error)
             throws IOException {
         render(response, context, registration, error, null);
     }
 
+    /** Рендерить форму входу або реєстрації з повідомленнями про помилку чи успіх. */
     static void render(HttpServletResponse response, String context, boolean registration, String error, String info)
             throws IOException {
         response.setContentType("text/html;charset=UTF-8");

@@ -10,7 +10,7 @@ import ua.expensetracker.model.User;
 import ua.expensetracker.model.Wallet;
 import ua.expensetracker.repository.Repository;
 
-/** Coordinates account registration with its initial wallet and category. */
+/** Створює обліковий запис разом із початковим гаманцем і типовими категоріями. */
 public final class RegistrationService {
     private static final java.util.List<String> DEFAULT_CATEGORIES = java.util.List.of(
             "Продукти", "Транспорт", "Житло", "Здоров’я", "Розваги", "Інше");
@@ -20,6 +20,7 @@ public final class RegistrationService {
     private final AtomicLong nextCategoryId;
     private final AtomicLong nextWalletId;
 
+    /** Ініціалізує реєстрацію та обчислює наступні ідентифікатори для нових даних. */
     public RegistrationService(UserService users, Repository<Wallet> wallets, Repository<Category> categories) {
         this.users = Objects.requireNonNull(users);
         this.wallets = Objects.requireNonNull(wallets);
@@ -28,6 +29,7 @@ public final class RegistrationService {
         nextWalletId = new AtomicLong(wallets.findAll().stream().mapToLong(Wallet::id).max().orElse(0) + 1);
     }
 
+    /** Реєструє користувача й атомарно створює його початковий гаманець та категорії. */
     public synchronized User register(String username, String password, Currency currency,
                                       java.util.Locale locale) {
         User user = users.register(username, password, currency, locale);
@@ -49,6 +51,7 @@ public final class RegistrationService {
         }
     }
 
+    /** Виконує компенсувальну дію, зберігаючи помилку відкату як пригнічений виняток. */
     private static void rollback(Runnable action, RuntimeException failure) {
         try {
             action.run();

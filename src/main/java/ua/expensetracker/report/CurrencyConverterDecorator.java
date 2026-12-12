@@ -9,10 +9,11 @@ import java.util.stream.Collectors;
 import ua.expensetracker.model.Expense;
 import ua.expensetracker.model.Money;
 
-/** Converts the wrapped report's expense amounts using configured pair rates. */
+/** Перетворює валюти сум у звіті за заданим курсом валютної пари. */
 public final class CurrencyConverterDecorator extends ReportDecorator {
     private final List<Expense> converted;
 
+    /** Перетворює витрати вкладеного звіту в цільову валюту за заданим курсом. */
     public CurrencyConverterDecorator(Report report, Currency from, Currency to, Map<String, BigDecimal> rates) {
         super(report);
         Objects.requireNonNull(from);
@@ -29,6 +30,8 @@ public final class CurrencyConverterDecorator extends ReportDecorator {
         }).collect(Collectors.toUnmodifiableList());
     }
 
+    /** Повертає витрати з перерахованими сумами. */
     @Override public List<Expense> expenses() { return converted; }
+    /** Рендерить обгорнутий звіт, зберігаючи його форматування. */
     @Override public String render() { return report.render(); }
 }

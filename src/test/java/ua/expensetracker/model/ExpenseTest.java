@@ -8,9 +8,11 @@ import java.time.LocalDate;
 import java.util.Currency;
 import org.junit.jupiter.api.Test;
 
+/** Перевіряє створення витрати та валідацію її полів і категорій. */
 class ExpenseTest {
     private final Currency uah = Currency.getInstance("UAH");
 
+    /** Перевіряє типові значення витрати та нормалізацію необов’язкового опису. */
     @Test
     void builderCreatesExpenseWithDefaultsAndOptionalFields() {
         Category category = new Category(1L, 7L, null, "Продукти");
@@ -25,6 +27,7 @@ class ExpenseTest {
         assertThat(expense.money().amount()).isEqualByComparingTo("25.50");
     }
 
+    /** Перевіряє, що підтверджена витрата не може мати майбутню дату. */
     @Test
     void confirmedExpenseCannotHaveFutureDate() {
         assertThatThrownBy(() -> Expense.builder().userId(1L).walletId(1L)
@@ -33,6 +36,7 @@ class ExpenseTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    /** Перевіряє відхилення нульової суми та некоректної назви тегу. */
     @Test
     void validatesAmountAndTags() {
         assertThatThrownBy(() -> Expense.builder().userId(1L).walletId(1L)
@@ -43,6 +47,7 @@ class ExpenseTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    /** Перевіряє належність підкатегорії вибраній батьківській категорії. */
     @Test
     void subcategoryMustBelongToChosenCategory() {
         Category food = new Category(1L, 1L, null, "Продукти");

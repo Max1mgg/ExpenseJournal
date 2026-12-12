@@ -10,7 +10,9 @@ import ua.expensetracker.model.Category;
 import ua.expensetracker.repository.memory.InMemoryRepository;
 import ua.expensetracker.util.PasswordHasher;
 
+/** Перевіряє створення початкових даних і відкат часткової реєстрації. */
 class RegistrationServiceTest {
+    /** Перевіряє створення основного гаманця з нульовим балансом для нового користувача. */
     @Test
     void registrationCreatesThePrimaryWalletWithZeroBalance() {
         var users = new InMemoryRepository<ua.expensetracker.model.User>();
@@ -24,11 +26,13 @@ class RegistrationServiceTest {
                 assertThat(wallet.balance().amount()).isEqualByComparingTo("0.00"));
     }
 
+    /** Перевіряє видалення створених даних, якщо збереження типової категорії не вдалося. */
     @Test
     void rollsBackUserAndWalletWhenDefaultCategoryCannotBeSaved() {
         var users = new InMemoryRepository<ua.expensetracker.model.User>();
         var wallets = new InMemoryRepository<ua.expensetracker.model.Wallet>();
         var categories = new InMemoryRepository<Category>() {
+            /** Імітує помилку сховища під час запису категорії. */
             @Override public Category save(Category category) {
                 throw new IllegalStateException("simulated storage failure");
             }

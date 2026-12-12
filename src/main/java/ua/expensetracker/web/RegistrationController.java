@@ -7,13 +7,16 @@ import java.util.Currency;
 import java.util.Locale;
 import ua.expensetracker.service.RegistrationService;
 
+/** Обробляє реєстрацію користувача та відображає форму створення облікового запису. */
 public final class RegistrationController implements WebController {
     private final RegistrationService registrations;
 
+    /** Створює контролер із сервісом реєстрації. */
     public RegistrationController(RegistrationService registrations) {
         this.registrations = java.util.Objects.requireNonNull(registrations);
     }
 
+    /** Показує форму реєстрації або створює обліковий запис за POST-запитом. */
     @Override
     public synchronized void handle(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setContentType("text/html;charset=UTF-8");
@@ -40,10 +43,12 @@ public final class RegistrationController implements WebController {
         }
     }
 
+    /** Рендерить форму реєстрації з повідомленням про помилку за потреби. */
     private static void renderForm(HttpServletRequest request, HttpServletResponse response, String error) throws IOException {
         AuthPageRenderer.render(response, request.getContextPath(), true, error);
     }
 
+    /** Перекладає відомі помилки реєстрації на зрозумілі користувачу повідомлення. */
     private static String translateError(String message) {
         return switch (message) {
             case "Username must be 3-30 letters, digits, or underscores" ->

@@ -14,12 +14,13 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 
-/** Redirects dashboard requests without an authenticated session to the login page. */
+/** Налаштовує кодування й заголовки безпеки та перевіряє автентифікацію і CSRF-захист запитів. */
 public final class AuthFilter implements Filter {
     public static final String USER_ID_ATTRIBUTE = "userId";
     public static final String CSRF_ATTRIBUTE = "csrfToken";
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    /** Перевіряє запит, створює CSRF-токен за потреби та передає його далі. */
     @Override public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         if (request.getCharacterEncoding() == null) request.setCharacterEncoding("UTF-8");

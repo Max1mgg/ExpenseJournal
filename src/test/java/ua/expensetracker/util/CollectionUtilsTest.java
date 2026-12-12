@@ -8,7 +8,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import ua.expensetracker.lab.generics.TypeErasureDemo;
 
+/** Перевіряє допоміжне копіювання колекцій і набір робочих днів. */
 class CollectionUtilsTest {
+    /** Перевіряє робочі дні тижня, копіювання за PECS і стирання типів. */
     @Test
     void returnsWeekdaysAndCopiesUsingPecs() {
         List<Integer> numbers = List.of(1, 2, 3);

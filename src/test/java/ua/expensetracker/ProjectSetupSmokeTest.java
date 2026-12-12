@@ -6,21 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/**
- * Smoke-тести інфраструктури (етап 1.2).
- *
- * <p>Перевіряють, що фаза {@code test} життєвого циклу Maven працює і що
- * залежності підключені з правильними scope. Після появи справжніх тестів
- * цей клас можна залишити як «страховку» збірки або видалити.
- */
+/** Перевіряє базову працездатність тестового середовища та доступність потрібних залежностей. */
 class ProjectSetupSmokeTest {
 
+    /** Перевіряє, що тести запущено на Java 21 або новішій версії. */
     @Test
     @DisplayName("Тести виконуються на Java 21 або новішій")
     void runsOnJava21OrNewer() {
         assertThat(Runtime.version().feature()).isGreaterThanOrEqualTo(21);
     }
 
+    /** Переконується, що банер містить назву застосунку та версію Java. */
     @Test
     @DisplayName("Банер містить назву застосунку та версію Java")
     void bannerContainsAppNameAndJavaVersion() {
@@ -29,6 +25,7 @@ class ProjectSetupSmokeTest {
                 .contains("Java " + Runtime.version().feature());
     }
 
+    /** Перевіряє, що драйвер PostgreSQL доступний у тестовому classpath. */
     @Test
     @DisplayName("Драйвер PostgreSQL (scope runtime) доступний у classpath тестів")
     void postgresDriverIsOnTestClasspath() {

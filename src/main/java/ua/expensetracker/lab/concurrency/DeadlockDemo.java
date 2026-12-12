@@ -4,10 +4,12 @@ import java.lang.management.ManagementFactory;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Isolated, daemon-thread demonstration; never call from normal application code. */
+/** Демонструє взаємне блокування двох потоків у ізольованому сценарії. */
 public final class DeadlockDemo {
+    /** Забороняє створювати екземпляри класу зі статичним демонстраційним методом. */
     private DeadlockDemo() { }
 
+    /** Запускає два демо-потоки й повідомляє, чи було виявлено взаємне блокування. */
     public static boolean demonstratesDeadlock() throws InterruptedException {
         LockPair locks = new LockPair();
         CountDownLatch eachHasOneLock = new CountDownLatch(2);
@@ -26,10 +28,12 @@ public final class DeadlockDemo {
         return false;
     }
 
+    /** Зберігає два блокування та методи захоплення їх у протилежному порядку. */
     private static final class LockPair {
         private final Object first = new Object();
         private final Object second = new Object();
 
+        /** Захоплює перше блокування, а потім намагається захопити друге. */
         private void firstThenSecond(CountDownLatch ready) {
             synchronized (first) {
                 waitUntilBothThreadsHoldOneLock(ready);
@@ -37,6 +41,7 @@ public final class DeadlockDemo {
             }
         }
 
+        /** Захоплює друге блокування, а потім намагається захопити перше. */
         private void secondThenFirst(CountDownLatch ready) {
             synchronized (second) {
                 waitUntilBothThreadsHoldOneLock(ready);
@@ -44,6 +49,7 @@ public final class DeadlockDemo {
             }
         }
 
+        /** Чекає, доки обидва потоки захоплять по одному блокуванню. */
         private void waitUntilBothThreadsHoldOneLock(CountDownLatch ready) {
             ready.countDown();
             try {

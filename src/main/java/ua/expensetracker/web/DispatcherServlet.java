@@ -10,27 +10,31 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** One HTTP entry point that routes requests to simple controller objects. */
+/** Єдина точка входу HTTP-запитів, яка передає їх відповідним контролерам. */
 public final class DispatcherServlet extends HttpServlet {
     private static final long serialVersionUID = 1L;
     private static final Logger LOGGER = LoggerFactory.getLogger(DispatcherServlet.class);
     private final transient Map<String, WebController> getRoutes;
     private final transient Map<String, WebController> postRoutes;
 
+    /** Створює диспетчер із маршрутами для GET- і POST-запитів. */
     public DispatcherServlet(Map<String, WebController> getRoutes, Map<String, WebController> postRoutes) {
         this.getRoutes = Map.copyOf(Objects.requireNonNull(getRoutes));
         this.postRoutes = Map.copyOf(Objects.requireNonNull(postRoutes));
     }
 
+    /** Передає GET-запит диспетчеру маршрутів читання. */
     @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) {
         dispatch(getRoutes, request, response);
     }
 
+    /** Передає POST-запит диспетчеру маршрутів зміни даних. */
     @Override protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
         dispatch(postRoutes, request, response);
     }
 
+    /** Виконує маршрутизацію та перетворює помилки контролерів на HTTP-відповіді. */
     private void dispatch(Map<String, WebController> routes, HttpServletRequest request,
                           HttpServletResponse response) {
         try {
@@ -58,6 +62,7 @@ public final class DispatcherServlet extends HttpServlet {
         }
     }
 
+    /** Нормалізує шлях, знаходить контролер і передає йому запит. */
     private void route(Map<String, WebController> routes, HttpServletRequest request,
                        HttpServletResponse response) throws ServletException {
         String path = request.getRequestURI().substring(request.getContextPath().length());

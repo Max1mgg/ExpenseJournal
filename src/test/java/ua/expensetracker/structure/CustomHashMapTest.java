@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/** Перевіряє базові операції, колізії та збільшення власної хеш-таблиці. */
 class CustomHashMapTest {
 
+    /** Перевіряє додавання, заміну та видалення елемента за ключем. */
     @Test
     @DisplayName("Stores, replaces, and removes values by key")
     void supportsBasicOperations() {
@@ -21,6 +23,7 @@ class CustomHashMapTest {
         assertThat(map.size()).isZero();
     }
 
+    /** Перевіряє розрізнення ключів із однаковим хеш-кодом. */
     @Test
     @DisplayName("Resolves collisions by key equality")
     void resolvesHashCollisions() {
@@ -36,6 +39,7 @@ class CustomHashMapTest {
         assertThat(map.get(second)).isEqualTo("two");
     }
 
+    /** Перевіряє збільшення таблиці без втрати збережених елементів. */
     @Test
     @DisplayName("Resizes without losing entries")
     void resizesWhenLoadFactorIsExceeded() {
@@ -50,6 +54,7 @@ class CustomHashMapTest {
         }
     }
 
+    /** Перевіряє відхилення null-ключа та недопустимої початкової місткості. */
     @Test
     @DisplayName("Rejects null keys and initial capacities below one")
     void validatesInputs() {
@@ -59,7 +64,9 @@ class CustomHashMapTest {
                 .isInstanceOf(NullPointerException.class);
     }
 
+    /** Зберігає тестовий ключ для створення хеш-колізій. */
     private record CollisionKey(String value) {
+        /** Повертає однаковий хеш-код для всіх тестових ключів. */
         @Override
         public int hashCode() {
             return 1;

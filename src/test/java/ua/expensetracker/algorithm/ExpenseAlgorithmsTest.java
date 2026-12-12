@@ -12,7 +12,9 @@ import ua.expensetracker.model.Expense;
 import ua.expensetracker.model.Money;
 import ua.expensetracker.structure.ExpenseBst;
 
+/** Перевіряє сортування, пошук і обхід дерева витрат. */
 class ExpenseAlgorithmsTest {
+    /** Створює тестову витрату з указаною сумою та днем січня. */
     private Expense expense(String amount, int day) {
         return Expense.builder().id((long) day).userId(1L).walletId(1L)
                 .money(new Money(new BigDecimal(amount), Currency.getInstance("UAH")))
@@ -21,6 +23,7 @@ class ExpenseAlgorithmsTest {
                 .build();
     }
 
+    /** Перевіряє сортування за датою, упорядкування сум і пошук наявного значення. */
     @Test
     void mergeSortsByDateAndBinarySearchFindsAmountRange() {
         List<Expense> sorted = ExpenseAlgorithms.mergeSortByDate(
@@ -31,6 +34,7 @@ class ExpenseAlgorithmsTest {
         assertThat(ExpenseAlgorithms.binarySearchAmount(byAmount, new BigDecimal("20"))).isEqualTo(1);
     }
 
+    /** Перевіряє обробку відсутньої суми та симетричний обхід дерева за сумою. */
     @Test
     void binarySearchReturnsMinusOneWhenAbsentAndBstTraversesInOrder() {
         List<Expense> values = List.of(expense("30", 3), expense("10", 1), expense("20", 2));

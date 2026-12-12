@@ -15,13 +15,18 @@ import ua.expensetracker.model.User;
 import ua.expensetracker.repository.memory.InMemoryRepository;
 import ua.expensetracker.util.PasswordHasher;
 
+/** Перевіряє автентифікацію, обмеження спроб входу та видалення застарілих лічильників. */
 class UserServiceTest {
+    /** Перевіряє автоматичне очищення застарілих записів невдалого входу. */
     @Test
     void removesExpiredLoginAttemptRecordsOnOtherAuthenticateCalls() throws Exception {
         AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-06T10:00:00Z"));
         Clock clock = new Clock() {
+            /** Повертає фіксований часовий пояс UTC. */
             @Override public ZoneId getZone() { return ZoneId.of("UTC"); }
+            /** Зберігає той самий тестовий годинник для будь-якого часового поясу. */
             @Override public Clock withZone(ZoneId zone) { return this; }
+            /** Повертає змінюваний поточний момент тестового годинника. */
             @Override public Instant instant() { return now.get(); }
         };
         UserService service = new UserService(new InMemoryRepository<>(), new PasswordHasher(), clock);
@@ -35,6 +40,7 @@ class UserServiceTest {
         assertThat(((Map<?, ?>) field.get(service))).hasSize(1);
     }
 
+    /** Перевіряє обмеження п’яти невдалих входів на пару імені та IP-адреси. */
     @Test
     void limitsFiveFailedAttemptsPerUsernameAndIpForFifteenMinutes() {
         UserService service = new UserService(new InMemoryRepository<>(), new PasswordHasher());
@@ -44,6 +50,7 @@ class UserServiceTest {
         assertThat(service.authenticate("nobody", "wrong-password", "192.0.2.2")).isEmpty();
     }
 
+    /** Перевіряє нечутливу до регістру автентифікацію та унікальність імені. */
     @Test
     void registersAndAuthenticatesCaseInsensitively() {
         InMemoryRepository<User> users = new InMemoryRepository<>();

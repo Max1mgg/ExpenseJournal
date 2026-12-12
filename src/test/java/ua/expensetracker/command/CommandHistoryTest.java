@@ -13,7 +13,9 @@ import ua.expensetracker.repository.memory.InMemoryRepository;
 import ua.expensetracker.service.ExpenseService;
 import ua.expensetracker.model.Wallet;
 
+/** Перевіряє історію команд і повернення зміненого балансу після скасування. */
 class CommandHistoryTest {
+    /** Переконується, що скасування останньої команди видаляє витрату та відновлює баланс. */
     @Test
     void undoRemovesMostRecentlyAddedExpense() {
         InMemoryRepository<Expense> repository = new InMemoryRepository<>();

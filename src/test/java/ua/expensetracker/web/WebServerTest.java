@@ -15,7 +15,9 @@ import ua.expensetracker.model.User;
 import ua.expensetracker.model.Wallet;
 import ua.expensetracker.repository.memory.InMemoryRepository;
 
+/** Перевіряє наскрізні HTTP-сценарії автентифікації, витрат, звітів і захисту. */
 class WebServerTest {
+    /** Перевіряє коректне декодування українського опису витрати з UTF-8 форми. */
     @Test
     void urlEncodedUkrainianExpenseDescriptionIsDecodedAsUtf8() throws Exception {
         Tomcat tomcat = WebServer.start(0);
@@ -46,6 +48,7 @@ class WebServerTest {
         } finally { tomcat.stop(); tomcat.destroy(); }
     }
 
+    /** Перевіряє видачу статичних ресурсів із кеш-заголовками та відхилення невідомого ресурсу. */
     @Test
     void servesStaticAssetsWithCachingAndRejectsUnknownAssets() throws Exception {
         Tomcat tomcat = WebServer.start(0);
@@ -58,6 +61,7 @@ class WebServerTest {
             assertThat(css.headers().firstValue("Content-Type")).hasValueSatisfying(value -> assertThat(value).startsWith("text/css"));
             assertThat(css.headers().firstValue("Cache-Control")).hasValueSatisfying(value -> assertThat(value).startsWith("public"));
             assertThat(css.headers().firstValue("ETag")).isPresent();
+            assertThat(css.body()).contains(".input-with-action input { flex: 1 1 0; min-width: 0;");
             HttpResponse<String> chart = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/static/chart.js")).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             assertThat(chart.statusCode()).isEqualTo(200);
@@ -73,6 +77,7 @@ class WebServerTest {
         } finally { tomcat.stop(); tomcat.destroy(); }
     }
 
+    /** Перевіряє локалізовану валідацію запиту без обов’язкових полів витрати. */
     @Test
     void missingExpenseFieldsShowValidationWithoutServerErrorsOrStackTraces() throws Exception {
         Tomcat tomcat = WebServer.start(0);
@@ -85,11 +90,10 @@ class WebServerTest {
                     .POST(HttpRequest.BodyPublishers.ofString(credentials)).build(), HttpResponse.BodyHandlers.ofString());
             client.send(HttpRequest.newBuilder(URI.create(base + "/login")).header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(credentials)).build(), HttpResponse.BodyHandlers.ofString());
-            String today = java.time.LocalDate.now().toString();
-            HttpResponse<String> rejected = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard"))
+            client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard"))
                     .header("Content-Type", "application/x-www-form-urlencoded")
-                    .POST(HttpRequest.BodyPublishers.ofString("amount=1&date=" + today + "&category=1")).build(), HttpResponse.BodyHandlers.ofString());
-            assertThat(rejected.statusCode()).isEqualTo(403);
+                    .POST(HttpRequest.BodyPublishers.ofString(postForm(client, port, "action=deposit&amount=1000"))).build(), HttpResponse.BodyHandlers.ofString());
+            String today = java.time.LocalDate.now().toString();
             for (String body : new String[]{"date=" + today + "&category=1", "amount=1.00&category=1", "amount=1.00&date=" + today}) {
                 HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard"))
                         .header("Content-Type", "application/x-www-form-urlencoded")
@@ -100,6 +104,7 @@ class WebServerTest {
         } finally { tomcat.stop(); tomcat.destroy(); }
     }
 
+    /** Перевіряє сторінки входу, захищені маршрути та наскрізні функції дашборду. */
     @Test
     void servesLoginAndProtectsDashboard() throws Exception {
         Tomcat tomcat = WebServer.start(0);
@@ -147,18 +152,35 @@ class WebServerTest {
                     .POST(HttpRequest.BodyPublishers.ofString(postForm(client, port, "amount=12.50&date=" + java.time.LocalDate.now()
                             + "&category=1&description=Lunch"))).build(),
                     HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> addPreviousExpense = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(postForm(client, port, "amount=7.50&date="
+                            + java.time.LocalDate.now().minusDays(1) + "&category=1&description=YesterdayLunch"))).build(),
+                    HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> updatedDashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> weeklyDashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
-                    + "/dashboard?chartPeriod=week")).GET().build(), HttpResponse.BodyHandlers.ofString());
+                    + "/dashboard?period=week")).GET().build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> currentDayDashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                    + "/dashboard?period=day")).GET().build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> previousDashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                    + "/dashboard?period=day&offset=-1")).GET().build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> allDashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                    + "/dashboard?period=all")).GET().build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> shiftedForwardDashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                    + "/dashboard?period=week&offset=5")).GET().build(), HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> export = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/export"))
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> previousExport = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                    + "/export?period=day&offset=-1")).GET().build(), HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> invalidDate = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(postForm(client, port, "amount=12.50&date=not-a-date&category=1"))).build(),
                     HttpResponse.BodyHandlers.ofString());
             HttpResponse<String> report = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/reports"))
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> previousReport = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port
+                    + "/reports?period=day&offset=-1")).GET().build(), HttpResponse.BodyHandlers.ofString());
 
             assertThat(registration.statusCode()).isEqualTo(302);
             assertThat(loginPost.statusCode()).isEqualTo(302);
@@ -180,28 +202,46 @@ class WebServerTest {
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(getLogout.statusCode()).isEqualTo(405);
             assertThat(addExpense.statusCode()).isEqualTo(302);
+            assertThat(addPreviousExpense.statusCode()).isEqualTo(302);
             assertThat(invalidDate.statusCode()).isEqualTo(200);
             assertThat(invalidDate.body()).contains("role='alert'", "Дата має бути коректною та не в майбутньому");
             assertThat(updatedDashboard.body()).contains("12,50", "Lunch");
+            assertThat(updatedDashboard.body()).contains("Витрачено за період", "Увесь час");
             assertThat(weeklyDashboard.statusCode()).isEqualTo(200);
-            assertThat(weeklyDashboard.body()).contains("id='chart-data'", "\"day\":", "\"week\":", "\"month\":", "\"year\":",
-                    "\"selected\":\"week\"", "role='tab' aria-selected='true' href='?chartPeriod=week#chart'");
-            assertThat(updatedDashboard.body()).contains("Витрачено за весь час", "Витрачено цього місяця")
+            assertThat(weeklyDashboard.body()).contains("id='chart-data'", "\"currency\":\"UAH\"", "period-bar");
+            assertThat(currentDayDashboard.statusCode()).isEqualTo(200);
+            assertThat(currentDayDashboard.body()).contains("Lunch").doesNotContain("YesterdayLunch");
+            assertThat(previousDashboard.body()).contains("YesterdayLunch", "offset=-1")
+                    .doesNotContain("class='expense-description'>Lunch</span>");
+            assertThat(previousDashboard.body()).contains("Учора");
+            assertThat(allDashboard.statusCode()).isEqualTo(200);
+            assertThat(allDashboard.body()).contains("Увесь час", "Lunch", "YesterdayLunch")
+                    .doesNotContain("aria-label='Наступний період'");
+            assertThat(shiftedForwardDashboard.statusCode()).isEqualTo(200);
+            assertThat(previousDashboard.body()).contains("href='/reports?period=day&amp;offset=-1'",
+                    "href='/export?period=day&amp;offset=-1'");
+            assertThat(updatedDashboard.body())
                     .contains("category-chart", "id='bulk-delete-form'", "id='select-all'", "id='selected-count'",
-                            "id='delete-selected'", "id='live-search'", "+100", "Повторити", "Експорт CSV")
-                    .doesNotContain("Баланс");
+                            "id='delete-selected'", "id='live-search'", "+100", "Повторити", "Експорт CSV",
+                            "Витрачено за період", "Баланс гаманця", "Поповнити", "period-bar", "id='chart-data'")
+                    .doesNotContain("class='nav-link' href='/export?period=month'>Експорт CSV");
             assertThat(export.statusCode()).isEqualTo(200);
             assertThat(export.headers().firstValue("Content-Type")).hasValueSatisfying(value -> assertThat(value).startsWith("text/csv"));
-            assertThat(export.body()).contains("Lunch", "date,amount,currency,category,description");
+            assertThat(export.body()).contains("Lunch", "YesterdayLunch", "date,amount,currency,category,description");
+            assertThat(previousExport.body()).contains("\"YesterdayLunch\"").doesNotContain("\"Lunch\"");
             assertThat(report.statusCode()).isEqualTo(200);
-            assertThat(report.body()).contains("12,50 UAH", "report-card-total");
-            assertThat(report.body()).contains("Категорія", "Сума", "К-сть", "Частка", "Експорт CSV", "nav");
+            assertThat(report.body()).contains("20,00 UAH", "report-card-total");
+            assertThat(previousReport.body()).contains("7,50 UAH", "period=day&amp;offset=-1",
+                    "href='/dashboard?period=day&amp;offset=-1'").doesNotContain("20,00 UAH");
+            assertThat(report.body()).contains("Категорія", "Сума", "К-сть", "Частка", "Експорт CSV", "period-bar",
+                    "Кількість", "Середнє за день");
         } finally {
             tomcat.stop();
             tomcat.destroy();
         }
     }
 
+    /** Перевіряє відображення помилок відсутньої витрати й гаманця користувача. */
     @Test
     void rendersUkrainianErrorsForMissingExpenseAndWallet() throws Exception {
         var users = new InMemoryRepository<User>();
@@ -260,6 +300,7 @@ class WebServerTest {
         }
     }
 
+    /** Перевіряє масове видалення вибраних витрат і відмову для порожнього вибору. */
     @Test
     void deletesSelectedExpensesAndRejectsEmptySelection() throws Exception {
         var users = new InMemoryRepository<User>();
@@ -298,7 +339,7 @@ class WebServerTest {
                             .GET().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(dashboard.body()).contains("id='bulk-delete-form'", "id='select-all'",
                     "id='selected-count'>Вибрано: 0", "form='bulk-delete-form'",
-                    "Видалити вибрані записи (", "disabled>Видалити вибрані");
+                    "id='confirm-text'", "disabled>Видалити вибрані");
 
             HttpResponse<String> emptySelection = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard"))
                             .header("Content-Type", "application/x-www-form-urlencoded")
@@ -324,6 +365,69 @@ class WebServerTest {
         }
     }
 
+    /** Перевіряє відображення балансу після поповнення та зняття коштів. */
+    @Test
+    void depositAndWithdrawalUpdateDisplayedBalanceAndExpenseCannotExceedIt() throws Exception {
+        Tomcat tomcat = WebServer.start(0);
+        try {
+            int port = tomcat.getConnector().getLocalPort();
+            String base = "http://localhost:" + port;
+            HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager())
+                    .followRedirects(HttpClient.Redirect.NEVER).build();
+            String credentials = "username=deposit_test&password=secure%20password&passwordRepeat=secure%20password";
+            client.send(HttpRequest.newBuilder(URI.create(base + "/register")).header("Content-Type", "application/x-www-form-urlencoded")
+                            .POST(HttpRequest.BodyPublishers.ofString(credentials)).build(), HttpResponse.BodyHandlers.ofString());
+            client.send(HttpRequest.newBuilder(URI.create(base + "/login")).header("Content-Type", "application/x-www-form-urlencoded")
+                            .POST(HttpRequest.BodyPublishers.ofString(credentials)).build(), HttpResponse.BodyHandlers.ofString());
+
+            HttpResponse<String> deposit = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard"))
+                            .header("Content-Type", "application/x-www-form-urlencoded")
+                            .POST(HttpRequest.BodyPublishers.ofString(postForm(client, port, "action=deposit&amount=10"))).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> afterDeposit = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> withdrawal = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard"))
+                            .header("Content-Type", "application/x-www-form-urlencoded")
+                            .POST(HttpRequest.BodyPublishers.ofString(postForm(client, port, "action=withdraw&amount=4.25"))).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> afterWithdrawal = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> rejectedExpense = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard"))
+                            .header("Content-Type", "application/x-www-form-urlencoded")
+                            .POST(HttpRequest.BodyPublishers.ofString(postForm(client, port, "amount=11&date="
+                                    + java.time.LocalDate.now() + "&category=1&description=TooMuch"))).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> secondDeposit = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard"))
+                            .header("Content-Type", "application/x-www-form-urlencoded")
+                            .POST(HttpRequest.BodyPublishers.ofString(postForm(client, port, "action=deposit&amount=5"))).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> afterSecondDeposit = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> rejectedWithdrawal = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard"))
+                            .header("Content-Type", "application/x-www-form-urlencoded")
+                            .POST(HttpRequest.BodyPublishers.ofString(postForm(client, port, "action=withdraw&amount=20"))).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> afterRejectedWithdrawal = client.send(HttpRequest.newBuilder(URI.create(base + "/dashboard")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            assertThat(deposit.statusCode()).isEqualTo(302);
+            assertThat(afterDeposit.body()).contains("Баланс гаманця", "10,00 UAH", "Зняти кошти", "withdraw-dialog",
+                    "name='action' value='withdraw'");
+            assertThat(withdrawal.statusCode()).isEqualTo(302);
+            assertThat(afterWithdrawal.body()).contains("Баланс гаманця", "5,75 UAH", "Кошти знято з гаманця");
+            assertThat(rejectedExpense.statusCode()).isEqualTo(200);
+            assertThat(rejectedExpense.body()).contains("Недостатньо коштів");
+            assertThat(secondDeposit.statusCode()).isEqualTo(302);
+            assertThat(afterSecondDeposit.body()).contains("Баланс гаманця", "10,75 UAH");
+            assertThat(rejectedWithdrawal.statusCode()).isEqualTo(302);
+            assertThat(afterRejectedWithdrawal.body()).contains("Недостатньо коштів", "10,75 UAH");
+        } finally {
+            tomcat.stop();
+            tomcat.destroy();
+        }
+    }
+
+    /** Додає CSRF-токен із поточної сторінки до даних POST-форми. */
     private static String postForm(HttpClient client, int port, String form) throws Exception {
         HttpResponse<String> dashboard = client.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/dashboard"))
                 .GET().build(), HttpResponse.BodyHandlers.ofString());

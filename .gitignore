@@ -1,6 +1,6 @@
-# ============================================================
+
 # .gitignore: Java + Maven + IntelliJ IDEA
-# ============================================================
+
 
 # --- Maven ---
 target/
@@ -13,12 +13,12 @@ release.properties
 buildNumber.properties
 .mvn/timing.properties
 
-# --- Скомпільовані файли та логи ---
+#  Скомпільовані файли та логи
 *.class
 *.log
 logs/
 
-# --- Архіви (збірка лежить у target/, у репозиторій не потрібна) ---
+#  Архіви (збірка лежить у target/, у репозиторій не потрібна)
 *.jar
 *.war
 *.ear
@@ -28,7 +28,7 @@ logs/
 # Maven Wrapper потрібно комітити, якщо він є
 !.mvn/wrapper/maven-wrapper.jar
 
-# --- IntelliJ IDEA ---
+# IntelliJ IDEA
 .idea/
 *.iml
 *.iws
@@ -37,32 +37,34 @@ out/
 !**/src/main/**/out/
 !**/src/test/**/out/
 
-# --- Інші IDE ---
+#  Інші IDE
 .classpath
 .project
 .settings/
 .vscode/
 
-# --- Дампи та профілювання JVM (Етап 4.2): займають сотні МБ ---
+# Дампи та профілювання JVM (Етап 4.2): займають сотні МБ
 hs_err_pid*
 replay_pid*
 *.hprof
 *.jfr
 
-# --- SonarQube (Етап 4.3) ---
+# SonarQube (Етап 4.3)
 .scannerwork/
 /.tools/
 
-# --- Локальні конфіги та секрети: паролі БД у репозиторій не потрапляють ---
+tomcat.*/
+
+# Локальні конфіги та секрети: паролі БД у репозиторій не потрапляють
 application-local.properties
 *.local.properties
 .env
 secrets/
 
-# --- Файли, які створює застосунок під час роботи (резервні копії, експорти, PDF) ---
+#  Файли, які створює застосунок під час роботи (резервні копії, експорти, PDF)
 /data/
 
-# --- Службові файли ОС ---
+#  Службові файли ОС
 .DS_Store
 Thumbs.db
 desktop.ini

@@ -6,11 +6,7 @@ import java.util.Random;
 import java.util.function.Supplier;
 import ua.expensetracker.structure.CustomLinkedList;
 
-/**
- * Reproducible, non-CI microbenchmarks for the data-structure lessons in stage 1.
- * Wall-clock results are illustrative only; use a dedicated harness such as JMH
- * before making production performance claims.
- */
+/** Демонструє відтворювані мікровимірювання навчальних алгоритмів без претензій на production-бенчмаркінг. */
 public final class StageOneBenchmark {
 
     private static final int[] INPUT_SIZES = {1_000, 5_000, 10_000, 25_000, 50_000, 100_000};
@@ -20,15 +16,18 @@ public final class StageOneBenchmark {
     private static final long SEED = 0x5EEDL;
     private static volatile int benchmarkSink;
 
+    /** Забороняє створювати екземпляри класу зі статичними сценаріями вимірювання. */
     private StageOneBenchmark() {
     }
 
+    /** Запускає демонстраційні вимірювання операцій і сортування. */
     public static void main(String[] args) {
         benchmarkFrontRemoval();
         benchmarkLinearSearch();
         benchmarkQuadraticSort();
     }
 
+    /** Порівнює час вилучення всіх елементів зі зв’язного списку та ArrayList. */
     private static void benchmarkFrontRemoval() {
         int operations = 50_000;
         long linkedNanos = medianTimeWithSetup(() -> {
@@ -59,6 +58,7 @@ public final class StageOneBenchmark {
                 operations, MEASUREMENT_ROUNDS, toMillis(linkedNanos), toMillis(arrayNanos));
     }
 
+    /** Вимірює лінійний пошук останнього елемента для різних розмірів масиву. */
     private static void benchmarkLinearSearch() {
         System.out.println("Linear search (last element; O(n)):");
         for (int size : INPUT_SIZES) {
@@ -69,6 +69,7 @@ public final class StageOneBenchmark {
         }
     }
 
+    /** Вимірює сортування вставками для підтримуваних розмірів масиву. */
     private static void benchmarkQuadraticSort() {
         System.out.println("Insertion sort (O(n^2)); intentionally capped at 10,000 items:");
         for (int size : INPUT_SIZES) {
@@ -87,6 +88,7 @@ public final class StageOneBenchmark {
         }
     }
 
+    /** Знаходить цільове значення послідовним переглядом масиву. */
     static int linearSearch(int[] values, int target) {
         for (int index = 0; index < values.length; index++) {
             if (values[index] == target) {
@@ -96,6 +98,7 @@ public final class StageOneBenchmark {
         return -1;
     }
 
+    /** Сортує масив цілих чисел алгоритмом вставок на місці. */
     static void insertionSort(int[] values) {
         for (int index = 1; index < values.length; index++) {
             int value = values[index];
@@ -108,6 +111,7 @@ public final class StageOneBenchmark {
         }
     }
 
+    /** Створює масив послідовних чисел від нуля до заданого розміру. */
     private static int[] sequence(int size) {
         int[] values = new int[size];
         for (int index = 0; index < size; index++) {
@@ -116,6 +120,7 @@ public final class StageOneBenchmark {
         return values;
     }
 
+    /** Створює детермінований масив псевдовипадкових чисел. */
     private static int[] randomValues(int size) {
         Random random = new Random(SEED + size);
         int[] values = new int[size];
@@ -125,6 +130,7 @@ public final class StageOneBenchmark {
         return values;
     }
 
+    /** Виконує прогрів і повертає медіанний час кількох вимірювань. */
     private static long medianTime(Runnable operation) {
         for (int round = 0; round < WARMUP_ROUNDS; round++) {
             operation.run();
@@ -139,6 +145,7 @@ public final class StageOneBenchmark {
         return samples[samples.length / 2];
     }
 
+    /** Створює окрему операцію для кожного прогріву та вимірювання часу. */
     private static long medianTimeWithSetup(Supplier<Runnable> operationFactory) {
         for (int round = 0; round < WARMUP_ROUNDS; round++) {
             operationFactory.get().run();
@@ -154,6 +161,7 @@ public final class StageOneBenchmark {
         return samples[samples.length / 2];
     }
 
+    /** Перетворює наносекунди на цілі мілісекунди. */
     private static long toMillis(long nanos) {
         return nanos / 1_000_000;
     }

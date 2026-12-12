@@ -16,7 +16,9 @@ import ua.expensetracker.model.Wallet;
 import ua.expensetracker.repository.memory.InMemoryRepository;
 import ua.expensetracker.repository.Repository;
 
+/** Перевіряє бізнес-операції витрат і синхронізацію їхніх сум із балансом. */
 class ExpenseServiceTest {
+    /** Перевіряє вибір основного гаманця за власником, а не за збігом ідентифікаторів. */
     @Test
     void resolvesTheUsersWalletByOwnerInsteadOfAssumingMatchingIds() {
         var uah = Currency.getInstance("UAH");
@@ -32,6 +34,7 @@ class ExpenseServiceTest {
         assertThat(wallets.findById(71L).orElseThrow().balance().amount()).isEqualByComparingTo("87.50");
     }
 
+    /** Перевіряє масове видалення лише власних витрат і повернення їхніх коштів. */
     @Test
     void removeManyForUserDeletesOnlyOwnedExpenses() {
         Currency uah = Currency.getInstance("UAH");
@@ -58,6 +61,7 @@ class ExpenseServiceTest {
                 .hasMessage("Оберіть хоча б одну витрату");
     }
 
+    /** Перевіряє збереження нової витрати та списання її суми з балансу. */
     @Test
     void savesExpenseAndDebitsWalletBalance() {
         Currency uah = Currency.getInstance("UAH");
@@ -77,6 +81,7 @@ class ExpenseServiceTest {
         assertThat(wallet.balance().amount()).isEqualByComparingTo("75.00");
     }
 
+    /** Перевіряє відмову при перевищенні балансу без збереження витрати. */
     @Test
     void rejectsExpenseWhenItsAmountExceedsWalletBalance() {
         Currency uah = Currency.getInstance("UAH");
@@ -93,6 +98,7 @@ class ExpenseServiceTest {
         assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("1.00");
     }
 
+    /** Переконується, що невдала спроба списання не змінює баланс гаманця. */
     @Test
     void walletBalanceRemainsUnchangedWhenWithdrawalExceedsBalance() {
         Currency uah = Currency.getInstance("UAH");
@@ -104,13 +110,18 @@ class ExpenseServiceTest {
         assertThat(wallet.balance().amount()).isEqualByComparingTo("5.00");
     }
 
+    /** Перевіряє відновлення балансу, коли збереження витрати завершується помилкою. */
     @Test
     void walletBalanceIsRolledBackWhenRepositorySaveFails() {
         Currency uah = Currency.getInstance("UAH");
         Repository<Expense> failingRepository = new Repository<>() {
+            /** Імітує помилку бази під час збереження витрати. */
             @Override public Expense save(Expense expense) { throw new IllegalStateException("simulated database failure"); }
+            /** Повертає порожній результат пошуку для тестового сховища. */
             @Override public Optional<Expense> findById(Long id) { return Optional.empty(); }
+            /** Повертає порожній список для тестового сховища. */
             @Override public List<Expense> findAll() { return List.of(); }
+            /** Повідомляє, що тестове сховище нічого не видалило. */
             @Override public boolean deleteById(Long id) { return false; }
         };
         InMemoryRepository<Wallet> wallets = new InMemoryRepository<>();
@@ -125,6 +136,7 @@ class ExpenseServiceTest {
         assertThat(wallet.balance().amount()).isEqualByComparingTo("50.00");
     }
 
+    /** Перевіряє відхилення сум із більш ніж двома десятковими знаками. */
     @Test
     void rejectsAmountsWithMoreThanTwoFractionalDigits() {
         Currency uah = Currency.getInstance("UAH");
@@ -142,6 +154,7 @@ class ExpenseServiceTest {
         assertThat(expenses.findAll()).isEmpty();
     }
 
+    /** Перевіряє коригування балансу при збільшенні, зменшенні й видаленні витрати. */
     @Test
     void updatesConfirmedExpenseByApplyingBothIncreaseAndRefundDifferences() {
         Currency uah = Currency.getInstance("UAH");
@@ -162,6 +175,7 @@ class ExpenseServiceTest {
         assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("100.00");
     }
 
+    /** Перевіряє відхилення витрати, що належить іншому користувачу. */
     @Test
     void rejectsAnExpenseOwnedByAnotherUser() {
         Currency uah = Currency.getInstance("UAH");
@@ -177,6 +191,7 @@ class ExpenseServiceTest {
         assertThat(expenses.findAll()).isEmpty();
     }
 
+    /** Перевіряє, що редагування, видалення та повторення доступні лише власнику витрати. */
     @Test
     void editDeleteAndRepeatOperateOnlyOnTheOwnersExpenses() {
         Currency uah = Currency.getInstance("UAH");
@@ -209,6 +224,7 @@ class ExpenseServiceTest {
         assertThat(wallets.findById(1L).orElseThrow().balance().amount()).isEqualByComparingTo("97.50");
     }
 
+    /** Створює тестову підтверджену витрату для заданого користувача. */
     private static Expense expense(long id, long userId, Category category) {
         Currency uah = Currency.getInstance("UAH");
         return Expense.builder().id(id).userId(userId).walletId(userId)

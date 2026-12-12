@@ -4,16 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 import ua.expensetracker.structure.CustomHashMap;
 
-/** Demonstrates how a deliberately broken hash code degrades a hash map. */
+/** Демонструє вплив навмисно однакового хеш-коду на пошук у хеш-таблиці. */
 public final class HashCollisionDemo {
 
     private static final int WARMUP_ROUNDS = 2;
     private static final int MEASUREMENT_ROUNDS = 5;
     private static volatile Integer lookupSink;
 
+    /** Забороняє створювати екземпляри класу з демонстраційним сценарієм. */
     private HashCollisionDemo() {
     }
 
+    /** Створює ключі з колізіями, вимірює пошук і виводить результати. */
     public static void main(String[] args) {
         int[] sizes = {100, 1_000, 5_000, 10_000};
         System.out.println("Constant hashCode collision experiment (illustrative timings):");
@@ -33,6 +35,7 @@ public final class HashCollisionDemo {
         }
     }
 
+    /** Повертає медіанний час пошуку ключа з урахуванням прогріву. */
     private static long medianLookupTime(CustomHashMap<BadHashCategory, Integer> map,
                                          BadHashCategory target) {
         for (int round = 0; round < WARMUP_ROUNDS; round++) {
@@ -48,19 +51,22 @@ public final class HashCollisionDemo {
         return samples[samples.length / 2];
     }
 
-    /** Isolated teaching fixture; production Category must keep correct equals/hashCode. */
+    /** Моделює навчальний ключ із навмисно некоректним хеш-кодом для демонстрації колізій. */
     static final class BadHashCategory {
         private final String name;
 
+        /** Створює ключ із заданою назвою. */
         BadHashCategory(String name) {
             this.name = name;
         }
 
+        /** Порівнює демонстраційні ключі за назвою. */
         @Override
         public boolean equals(Object other) {
             return other instanceof BadHashCategory category && name.equals(category.name);
         }
 
+        /** Повертає сталий хеш-код для створення колізій. */
         @Override
         public int hashCode() {
             return 1;

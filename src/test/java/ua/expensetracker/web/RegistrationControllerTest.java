@@ -18,7 +18,9 @@ import ua.expensetracker.service.RegistrationService;
 import ua.expensetracker.service.UserService;
 import ua.expensetracker.util.PasswordHasher;
 
+/** Перевіряє HTTP-відповіді контролерів реєстрації та входу. */
 class RegistrationControllerTest {
+    /** Перевіряє успішне відображення форми реєстрації для GET-запиту. */
     @Test
     void rendersRegistrationFormForGetRequest() throws Exception {
         StringWriter body = new StringWriter();
@@ -35,6 +37,7 @@ class RegistrationControllerTest {
         assertThat(body.toString()).contains("Створити обліковий запис", "name='username'", "name='password'", "name='passwordRepeat'");
     }
 
+    /** Перевіряє повідомлення валідації для некоректного пароля під час реєстрації. */
     @Test
     void showsValidationErrorForInvalidRegistration() throws Exception {
         StringWriter body = new StringWriter();
@@ -52,6 +55,7 @@ class RegistrationControllerTest {
         assertThat(body.toString()).contains("Пароль має містити щонайменше 8 символів");
     }
 
+    /** Перевіряє відхилення реєстрації, якщо повторений пароль не збігається. */
     @Test
     void rejectsRegistrationWhenRepeatedPasswordDoesNotMatch() throws Exception {
         StringWriter body = new StringWriter();
@@ -66,6 +70,7 @@ class RegistrationControllerTest {
         assertThat(body.toString()).contains("Паролі не збігаються");
     }
 
+    /** Перевіряє створення облікового запису й перенаправлення на сторінку входу. */
     @Test
     void registersValidAccountAndRedirectsToLogin() throws Exception {
         AtomicReference<String> redirect = new AtomicReference<>();
@@ -79,6 +84,7 @@ class RegistrationControllerTest {
         assertThat(redirect).hasValue("/app/login?registered=1");
     }
 
+    /** Перевіряє використання типографічного апострофа в повідомленні про зайняте ім’я. */
     @Test
     void usesTheSameTypographicApostropheInUsernameErrors() throws Exception {
         RegistrationController controller = controller();
@@ -94,6 +100,7 @@ class RegistrationControllerTest {
         assertThat(body.toString()).contains("Це ім’я користувача вже зайняте").doesNotContain("Це ім'я користувача");
     }
 
+    /** Перевіряє помилку входу для невірного пароля та відображення форми автентифікації. */
     @Test
     void rejectsInvalidLoginAndRendersLoginForm() throws Exception {
         AtomicInteger errorStatus = new AtomicInteger();
@@ -111,6 +118,7 @@ class RegistrationControllerTest {
                 "Неправильне ім’я користувача або пароль");
     }
 
+    /** Створює контролер реєстрації з репозиторіями в пам’яті. */
     private RegistrationController controller() {
         var users = new InMemoryRepository<User>();
         var wallets = new InMemoryRepository<Wallet>();
@@ -119,10 +127,12 @@ class RegistrationControllerTest {
         return new RegistrationController(new RegistrationService(userService, wallets, categories));
     }
 
+    /** Створює проксі запиту з однаковими значеннями обох полів пароля. */
     private HttpServletRequest request(String method, String password) {
         return request(method, password, password);
     }
 
+    /** Створює проксі запиту з указаними значеннями пароля та його повтору. */
     private HttpServletRequest request(String method, String password, String repeated) {
         return proxy(HttpServletRequest.class, (name, args) -> switch (name) {
             case "getMethod" -> method;
@@ -133,14 +143,17 @@ class RegistrationControllerTest {
         });
     }
 
+    /** Створює типізований динамічний проксі для тестового інтерфейсу. */
     @SuppressWarnings("unchecked")
     private <T> T proxy(Class<T> type, Invocation invocation) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
                 (instance, method, args) -> invocation.call(method.getName(), args));
     }
 
+    /** Визначає дію, яку виконує обробник методу тестового проксі. */
     @FunctionalInterface
     private interface Invocation {
+        /** Обробляє виклик методу проксі за його назвою та аргументами. */
         Object call(String method, Object[] args) throws Throwable;
     }
 }

@@ -14,13 +14,16 @@ import ua.expensetracker.exception.ValidationException;
 import ua.expensetracker.model.Expense;
 import ua.expensetracker.service.ExpenseService;
 
+/** Обробляє запити дашборду для створення, зміни, видалення та перегляду витрат. */
 public final class ExpenseController implements WebController {
     private final ExpenseService service;
 
+    /** Створює контролер для операцій із витратами через сервіс. */
     public ExpenseController(ExpenseService service) {
         this.service = java.util.Objects.requireNonNull(service);
     }
 
+    /** Обробляє POST-дії та рендерить дашборд для GET-запитів. */
     @Override public void handle(HttpServletRequest request, HttpServletResponse response) throws IOException {
         long userId = (Long) request.getSession(false).getAttribute(AuthFilter.USER_ID_ATTRIBUTE);
         if ("POST".equalsIgnoreCase(request.getMethod())) {
@@ -30,6 +33,10 @@ public final class ExpenseController implements WebController {
                     case "deposit" -> {
                         service.walletService().deposit(userId, parseAmount(request));
                         redirect(request, response, "Гаманець поповнено");
+                    }
+                    case "withdraw" -> {
+                        service.walletService().withdrawFromPrimary(userId, parseAmount(request));
+                        redirect(request, response, "Кошти знято з гаманця");
                     }
                     case "add" -> {
                         service.addForUser(userId, parseAmount(request), parseDate(request),
@@ -96,22 +103,26 @@ public final class ExpenseController implements WebController {
         response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
     }
 
+    /** Повертає значення параметра або задане типове значення. */
     private static String value(HttpServletRequest request, String name, String fallback) {
         String value = request.getParameter(name);
         return value == null || value.isBlank() ? fallback : value;
     }
 
+    /** Зберігає повідомлення операції та перенаправляє користувача на дашборд. */
     private void redirect(HttpServletRequest request, HttpServletResponse response, String message) throws IOException {
         request.getSession().setAttribute("flashMessage", message);
         response.sendRedirect(request.getContextPath() + "/dashboard");
     }
 
+    /** Повертає обов’язковий параметр або повідомляє про його відсутність. */
     private static String requiredParam(HttpServletRequest request, String name, String label) {
         String value = request.getParameter(name);
         if (value == null || value.isBlank()) throw new ValidationException("Вкажіть " + label);
         return value;
     }
 
+    /** Розбирає обов’язкову суму та перетворює помилкове введення на помилку перевірки. */
     private static BigDecimal parseAmount(HttpServletRequest request) {
         try {
             BigDecimal amount = new BigDecimal(requiredParam(request, "amount", "суму"));
@@ -121,12 +132,15 @@ public final class ExpenseController implements WebController {
         } catch (NumberFormatException exception) { throw new ValidationException("Вкажіть коректну суму"); }
     }
 
+    /** Розбирає дату витрати та повідомляє про неправильний формат. */
     private static LocalDate parseDate(HttpServletRequest request) {
         try { return LocalDate.parse(requiredParam(request, "date", "дату")); }
         catch (DateTimeException exception) { throw new ValidationException("Дата має бути коректною та не в майбутньому"); }
     }
 
+    /** Розбирає ідентифікатор обов’язкового параметра запиту. */
     private static long parseId(HttpServletRequest request, String name) { return parseId(requiredParam(request, name, name.equals("category") ? "категорію" : "запис"), name); }
+    /** Перетворює рядок на ідентифікатор або повертає помилку перевірки. */
     private static long parseId(String value, String name) {
         try { return Long.parseLong(value); }
         catch (NumberFormatException exception) { throw new ValidationException("Оберіть коректний " + (name.equals("category") ? "категорію" : "запис")); }

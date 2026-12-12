@@ -12,7 +12,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.Test;
 
+/** Перевіряє перенаправлення, маршрутизацію та обробку помилок диспетчера. */
 class DispatcherServletTest {
+    /** Перевіряє перенаправлення кореневого шляху до дашборду для автентифікованого користувача. */
     @Test
     void redirectsRootToDashboardWhenAuthenticated() throws Exception {
         AtomicReference<String> redirect = new AtomicReference<>();
@@ -28,6 +30,7 @@ class DispatcherServletTest {
         assertThat(redirect).hasValue("/app/dashboard");
     }
 
+    /** Перевіряє перенаправлення кореневого шляху на вхід без активної сесії. */
     @Test
     void redirectsRootToLoginWithoutSession() throws Exception {
         AtomicReference<String> redirect = new AtomicReference<>();
@@ -41,6 +44,7 @@ class DispatcherServletTest {
         assertThat(redirect).hasValue("/app/login");
     }
 
+    /** Перевіряє статус 404 для невідомого маршруту. */
     @Test
     void returnsNotFoundForUnknownRoute() throws Exception {
         AtomicInteger status = new AtomicInteger();
@@ -51,6 +55,7 @@ class DispatcherServletTest {
         assertThat(status).hasValue(HttpServletResponse.SC_NOT_FOUND);
     }
 
+    /** Перевіряє нормалізацію URL із параметром сесії та передавання запиту контролеру. */
     @Test
     void routesDashboardWithUrlSessionParameter() throws Exception {
         AtomicInteger handled = new AtomicInteger();
@@ -59,6 +64,7 @@ class DispatcherServletTest {
         assertThat(handled).hasValue(1);
     }
 
+    /** Перевіряє перетворення помилки введення-виведення контролера на статус 500. */
     @Test
     void convertsControllerIoFailureToServerError() throws Exception {
         WebController broken = (request, response) -> { throw new IOException("test failure"); };
@@ -69,6 +75,7 @@ class DispatcherServletTest {
         assertThat(status).hasValue(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
     }
 
+    /** Переконується, що після фіксації відповіді диспетчер не надсилає другу помилку. */
     @Test
     void avoidsWritingAnotherErrorAfterResponseWasCommitted() throws Exception {
         WebController broken = (request, response) -> { throw new IOException("test failure"); };
@@ -79,6 +86,7 @@ class DispatcherServletTest {
         assertThat(status).hasValue(0);
     }
 
+    /** Перевіряє журналювання, якщо відповідь про помилку не вдалося надіслати. */
     @Test
     void logsWhenErrorResponseCannotBeWritten() throws Exception {
         AtomicInteger attempts = new AtomicInteger();
@@ -96,14 +104,17 @@ class DispatcherServletTest {
         assertThat(attempts).hasValue(2);
     }
 
+    /** Створює диспетчер із однаковим набором маршрутів для тестових запитів. */
     private DispatcherServlet servlet(Map<String, WebController> routes) {
         return new DispatcherServlet(routes, routes);
     }
 
+    /** Створює проксі GET-запиту до вказаного шляху без сесії. */
     private HttpServletRequest request(String path) {
         return request(path, null);
     }
 
+    /** Створює проксі GET-запиту з указаною сесією. */
     private HttpServletRequest request(String path, HttpSession session) {
         return proxy(HttpServletRequest.class, (method, args) -> switch (method) {
             case "getMethod" -> "GET";
@@ -114,6 +125,7 @@ class DispatcherServletTest {
         });
     }
 
+    /** Створює проксі відповіді з керованими статусом і станом фіксації. */
     private HttpServletResponse response(AtomicInteger status, boolean committed) {
         return proxy(HttpServletResponse.class, (method, args) -> switch (method) {
             case "isCommitted" -> committed;
@@ -122,14 +134,17 @@ class DispatcherServletTest {
         });
     }
 
+    /** Створює типізований динамічний проксі для тестового інтерфейсу. */
     @SuppressWarnings("unchecked")
     private <T> T proxy(Class<T> type, Invocation invocation) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
                 (instance, method, args) -> invocation.call(method.getName(), args));
     }
 
+    /** Визначає дію, яку виконує обробник методу тестового проксі. */
     @FunctionalInterface
     private interface Invocation {
+        /** Обробляє виклик методу проксі за його назвою та аргументами. */
         Object call(String method, Object[] args) throws Throwable;
     }
 }

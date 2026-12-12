@@ -8,9 +8,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import ua.expensetracker.model.Expense;
+import ua.expensetracker.util.CsvSanitizer;
 
-/** Writes a portable CSV backup using the NIO Files API. */
+/** Записує резервну копію витрат у переносимому форматі CSV. */
 public final class BackupService {
+    /** Створює UTF-8 CSV-файл із переданими витратами. */
     public void writeExpenses(Path path, List<Expense> expenses) throws IOException {
         Objects.requireNonNull(path, "path");
         Objects.requireNonNull(expenses, "expenses");
@@ -21,11 +23,13 @@ public final class BackupService {
         Files.writeString(path, content, StandardCharsets.UTF_8);
     }
 
+    /** Формує CSV-рядок для однієї витрати. */
     private String csvRow(Expense expense) {
         return expense.id() + "," + expense.date() + "," + expense.money().amount().toPlainString() + ","
-                + expense.money().currency().getCurrencyCode() + "," + quote(expense.category().name());
+                + expense.money().currency().getCurrencyCode() + "," + quote(CsvSanitizer.sanitize(expense.category().name()));
     }
 
+    /** Обрамляє значення лапками та подвоює внутрішні лапки, якщо це потрібно CSV. */
     private String quote(String value) {
         if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
             return "\"" + value.replace("\"", "\"\"") + "\"";

@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
+/** Перевіряє хешування паролів і перевірку відповідності пароля хешу. */
 class PasswordHasherTest {
+    /** Переконується, що пароль не зберігається у відкритому вигляді та перевіряється правильно. */
     @Test
     void verifiesPasswordWithoutStoringPlainText() {
         PasswordHasher hasher = new PasswordHasher();

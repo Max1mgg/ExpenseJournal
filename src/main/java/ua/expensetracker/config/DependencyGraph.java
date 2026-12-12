@@ -8,11 +8,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** Orders named components from dependencies to dependents and detects cycles. */
+/** Упорядковує компоненти за залежностями та виявляє циклічні залежності. */
 public final class DependencyGraph {
+    /** Забороняє створювати екземпляри класу зі статичним алгоритмом. */
     private DependencyGraph() { }
 
-    /** @param dependencies component name to the names it depends on */
+    /** Повертає топологічний порядок компонентів або повідомляє про невідомі чи циклічні залежності. */
     public static List<String> order(Map<String, Set<String>> dependencies) {
         Map<String, Integer> remaining = new HashMap<>();
         Map<String, Set<String>> dependents = new HashMap<>();

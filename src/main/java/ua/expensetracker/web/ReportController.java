@@ -15,42 +15,43 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 import ua.expensetracker.model.Expense;
 import ua.expensetracker.model.ExpenseStatus;
+import ua.expensetracker.service.DateRange;
 import ua.expensetracker.service.ExpenseAnalytics;
 import ua.expensetracker.service.ExpenseService;
+import ua.expensetracker.service.PeriodSelection;
 import ua.expensetracker.util.LocaleFormat;
 
-/** Renders period summaries through the shared page shell. */
+/** Формує звітні підсумки витрат за спільною моделлю вибору періоду. */
 public final class ReportController implements WebController {
     private static final Locale UK = Locale.forLanguageTag("uk-UA");
     private final ExpenseService expenses;
     private final ExpenseAnalytics analytics;
     private final Clock clock;
 
+    /** Створює контролер звітів із системним джерелом часу. */
     public ReportController(ExpenseService expenses, ExpenseAnalytics analytics) {
         this(expenses, analytics, Clock.systemDefaultZone());
     }
 
+    /** Ініціалізує контролер звітів із сервісами та заданим джерелом часу. */
     ReportController(ExpenseService expenses, ExpenseAnalytics analytics, Clock clock) {
         this.expenses = Objects.requireNonNull(expenses);
         this.analytics = Objects.requireNonNull(analytics);
         this.clock = Objects.requireNonNull(clock);
     }
 
+    /** Фільтрує витрати вибраного періоду та рендерить звіт із підсумками. */
     @Override public void handle(HttpServletRequest request, HttpServletResponse response) throws IOException {
         response.setContentType("text/html;charset=UTF-8");
         long userId = (Long) request.getSession(false).getAttribute(AuthFilter.USER_ID_ATTRIBUTE);
         String period = request.getParameter("period");
-        if (period == null || !List.of("all", "today", "week", "month").contains(period)) period = "all";
+        String offset = request.getParameter("offset");
+        PeriodSelection selection = PeriodSelection.parse(period == null ? "month" : period, offset);
         LocalDate today = LocalDate.now(clock);
-        LocalDate from = switch (period) {
-            case "today" -> today;
-            case "week" -> today.with(java.time.DayOfWeek.MONDAY);
-            case "month" -> today.withDayOfMonth(1);
-            default -> null;
-        };
+        DateRange range = selection.range(today);
         List<Expense> selected = expenses.findForUser(userId).stream()
                 .filter(item -> item.status() == ExpenseStatus.CONFIRMED)
-                .filter(item -> from == null || !item.date().isBefore(from))
+                .filter(item -> range == null || range.contains(item.date()))
                 .filter(item -> !item.date().isAfter(today))
                 .toList();
         var totals = analytics.sumByCategory(selected);
@@ -75,7 +76,6 @@ public final class ReportController implements WebController {
                         + "</td><td>" + countByCurrency.getOrDefault(entry.getKey(), 0L) + "</td><td>100%</td></tr>")
                 .collect(Collectors.joining());
         String csrf = (String) request.getSession(false).getAttribute(AuthFilter.CSRF_ATTRIBUTE);
-        String options = periodOptions(period);
         String table = "<div class='report-table-wrap'><table class='report-table'><thead><tr><th>Категорія</th><th>Сума</th><th>К-сть</th><th>Частка</th></tr></thead>"
                 + "<tbody>" + rows + "</tbody><tfoot>" + foot + "</tfoot></table></div>";
         String totalCards = amountByCurrency.entrySet().stream()
@@ -93,23 +93,32 @@ public final class ReportController implements WebController {
                     + "%</span></div><p class='report-amount'>" + amount + "</p><p class='muted'>Кількість: " + total.count() + "</p>"
                     + "<progress class='share-progress report-share' max='100' value='" + total.sharePercent() + "' aria-label='Частка " + percent + "%'></progress></article>";
         }).collect(Collectors.joining()) + totalCards + "</div>";
+        String exportUrl = esc(request.getContextPath()) + "/export?period=" + selection.key()
+                + (selection.offset() == 0 ? "" : "&amp;offset=" + selection.offset());
+        String reportSummary = amountByCurrency.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey(java.util.Comparator.comparing(Currency::getCurrencyCode)))
+                .map(entry -> {
+                    var summary = analytics.summarize(selected, entry.getKey(), range, null, today);
+                    String total = format.formatAmount(summary.total(), entry.getKey().getDefaultFractionDigits())
+                            + " " + entry.getKey().getCurrencyCode();
+                    String average = format.formatAmount(summary.dailyAverage(), entry.getKey().getDefaultFractionDigits())
+                            + " " + entry.getKey().getCurrencyCode();
+                    return "<p><strong>" + entry.getKey().getCurrencyCode() + "</strong> · Кількість: " + summary.count()
+                            + " · Сума: " + total + " · Середнє за день: " + average + "</p>";
+                }).collect(Collectors.joining());
+        String reportSummaryBlock = reportSummary.isEmpty() ? "" : "<div class='report-summary' aria-label='Підсумки за період'>"
+                + reportSummary + "</div>";
         String body = "<div class='page-heading'><div><p class='eyebrow'>Аналітика</p><h1>Звіти</h1><p class='muted'>Підсумок за категоріями та частка кожної витрати.</p></div></div>"
-                + "<section class='panel'><div class='reports-toolbar'><form method='get' action='" + esc(request.getContextPath())
-                + "/reports' class='report-filter'><label class='field-label' for='report-period'>Період</label><select class='filter-control' id='report-period' name='period'>"
-                + options + "</select><button class='button button-secondary' type='submit'>Показати</button></form><a class='button' href='" + esc(request.getContextPath())
-                + "/export'>Експорт CSV</a></div>" + (totals.isEmpty() ? "<div class='empty-state'><span class='empty-icon' aria-hidden='true'>◌</span>"
+                + "<section class='panel'><div class='reports-toolbar'><a class='button' href='" + exportUrl + "'>Експорт CSV</a></div>"
+                + PeriodBar.render(selection, today, t -> request.getContextPath() + "/reports?period=" + t.key()
+                + (t.offset() != 0 ? "&offset=" + t.offset() : "")) + reportSummaryBlock
+                + (totals.isEmpty() ? "<div class='empty-state'><span class='empty-icon' aria-hidden='true'>◌</span>"
                 + "<h2>Немає даних за цей період</h2><p class='muted'>Підтверджені витрати з’являться у звіті після додавання.</p></div>" : table + cards)
                 + "</section>";
-        response.getWriter().write(PageLayout.render(request.getContextPath(), "Звіти", "reports", csrf, null, body, true, false));
+        response.getWriter().write(PageLayout.render(request.getContextPath(), "Звіти", "reports", csrf, null, body,
+                true, false, false, selection.key(), selection.offset()));
     }
 
-    private static String periodOptions(String active) {
-        String[] ids = {"all", "today", "week", "month"};
-        String[] labels = {"Увесь час", "Сьогодні", "Цей тиждень", "Цей місяць"};
-        StringBuilder options = new StringBuilder();
-        for (int i = 0; i < ids.length; i++) options.append("<option value='").append(ids[i]).append("' ")
-                .append(ids[i].equals(active) ? "selected" : "").append(">").append(labels[i]).append("</option>");
-        return options.toString();
-    }
+    /** Екранує значення для безпечного вставлення в HTML. */
     private static String esc(String value) { return PageLayout.escape(value); }
 }

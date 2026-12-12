@@ -6,10 +6,12 @@ import java.util.List;
 import java.util.Objects;
 import ua.expensetracker.model.Expense;
 
-/** Handwritten sorting and searching methods used by stage 2 lessons. */
+/** Містить навчальні алгоритми сортування та пошуку витрат. */
 public final class ExpenseAlgorithms {
+    /** Забороняє створювати екземпляри класу зі статичними алгоритмами. */
     private ExpenseAlgorithms() { }
 
+    /** Сортує витрати за датою алгоритмом злиття зі збереженням початкового порядку при рівності. */
     public static List<Expense> mergeSortByDate(List<Expense> expenses) {
         Objects.requireNonNull(expenses, "expenses");
         if (expenses.size() < 2) return new ArrayList<>(expenses);
@@ -19,6 +21,7 @@ public final class ExpenseAlgorithms {
         return merge(left, right);
     }
 
+    /** Об’єднує дві впорядковані за датою частини списку. */
     private static List<Expense> merge(List<Expense> left, List<Expense> right) {
         List<Expense> result = new ArrayList<>(left.size() + right.size());
         int leftIndex = 0;
@@ -35,13 +38,14 @@ public final class ExpenseAlgorithms {
         return result;
     }
 
+    /** Повертає копію витрат, відсортовану за сумою зростанням. */
     public static List<Expense> sortByAmount(List<Expense> expenses) {
         List<Expense> sorted = new ArrayList<>(Objects.requireNonNull(expenses, "expenses"));
         sorted.sort((first, second) -> first.money().amount().compareTo(second.money().amount()));
         return sorted;
     }
 
-    /** Binary search. The list must already be sorted by amount. */
+    /** Знаходить суму бінарним пошуком у списку, попередньо відсортованому за сумою. */
     public static int binarySearchAmount(List<Expense> sorted, BigDecimal amount) {
         Objects.requireNonNull(sorted, "sorted");
         Objects.requireNonNull(amount, "amount");

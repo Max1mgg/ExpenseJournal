@@ -9,8 +9,21 @@ import java.util.NoSuchElementException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/** Перевіряє операції двобічного списку з обмеженою місткістю. */
 class CustomLinkedListTest {
+    /** Перевіряє, що вставлення на початок вилучає останній елемент переповненого списку. */
+    @Test
+    void addFirstEvictsLastWhenAtCapacity() {
+        CustomLinkedList<Integer> list = new CustomLinkedList<>(2);
+        list.add(1);
+        list.add(2);
 
+        list.addFirst(0);
+
+        assertThat(list).containsExactly(0, 1);
+    }
+
+    /** Переконується, що після переповнення список зберігає найновіші елементи. */
     @Test
     @DisplayName("Keeps only the newest entries when its capacity is exceeded")
     void evictsOldestEntryAtCapacity() {
@@ -24,6 +37,7 @@ class CustomLinkedListTest {
         assertThat(history.capacity()).isEqualTo(3);
     }
 
+    /** Перевіряє стандартну місткість списку та вилучення найстарших елементів. */
     @Test
     @DisplayName("Uses a default history capacity of twenty")
     void defaultsToHistoryCapacity() {
@@ -36,6 +50,7 @@ class CustomLinkedListTest {
         assertThat(history).hasSize(20).startsWith(5);
     }
 
+    /** Перевіряє доступ, вставлення та видалення елементів за індексом. */
     @Test
     @DisplayName("Supports indexed access, insertion, and removal")
     void supportsListOperations() {
@@ -49,6 +64,7 @@ class CustomLinkedListTest {
         assertThat(values).containsExactly("a", "c");
     }
 
+    /** Перевіряє операції додавання та вилучення з обох кінців списку. */
     @Test
     @DisplayName("Supports efficient deque operations used by the LRU cache")
     void supportsDequeOperations() {
@@ -63,6 +79,7 @@ class CustomLinkedListTest {
         assertThat(values).isEmpty();
     }
 
+    /** Перевіряє переміщення та видалення вузлів за внутрішніми дескрипторами. */
     @Test
     @DisplayName("Moves and removes elements through constant-time internal handles")
     void supportsInternalHandles() {
@@ -77,6 +94,7 @@ class CustomLinkedListTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    /** Перевіряє відхилення недопустимої місткості й індексів. */
     @Test
     @DisplayName("Rejects invalid capacities and indices")
     void validatesCapacityAndIndices() {
@@ -88,6 +106,7 @@ class CustomLinkedListTest {
                 .isInstanceOf(NoSuchElementException.class);
     }
 
+    /** Перевіряє порядок обходу ітератора та помилку після вичерпання елементів. */
     @Test
     @DisplayName("Iterator follows insertion order and rejects exhausted reads")
     void iteratorFollowsInsertionOrder() {
@@ -100,6 +119,7 @@ class CustomLinkedListTest {
         assertThatThrownBy(iterator::next).isInstanceOf(NoSuchElementException.class);
     }
 
+    /** Перевіряє відповідність результатів стандартному ArrayList для звичайних операцій. */
     @Test
     @DisplayName("Matches ArrayList for a sequence of ordinary list operations")
     void matchesArrayListForOperations() {
@@ -117,6 +137,7 @@ class CustomLinkedListTest {
         assertThat(actual).containsExactlyElementsOf(expected);
     }
 
+    /** Перевіряє збереження індексного вставлення, коли обмежений список заповнений. */
     @Test
     @DisplayName("Preserves indexed insertion when the bounded list is full")
     void preservesIndexedInsertionAtCapacity() {

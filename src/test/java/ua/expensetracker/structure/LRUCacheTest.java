@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+/** Перевіряє порядок використання, витіснення та валідацію власного LRU-кешу. */
 class LRUCacheTest {
 
+    /** Переконується, що при переповненні витісняється найдавніше використаний запис. */
     @Test
     @DisplayName("Evicts the least recently used entry at capacity")
     void evictsLeastRecentlyUsedEntry() {
@@ -23,6 +25,7 @@ class LRUCacheTest {
         assertThat(cache.size()).isEqualTo(2);
     }
 
+    /** Перевіряє оновлення наявного значення та зміну його пріоритету використання. */
     @Test
     @DisplayName("Updates an existing value and marks it recently used")
     void updatesExistingEntry() {
@@ -36,6 +39,7 @@ class LRUCacheTest {
         assertThat(cache.get("b")).isNull();
     }
 
+    /** Перевіряє явне видалення елемента й очищення кешу. */
     @Test
     @DisplayName("Supports explicit removal and clear")
     void supportsRemovalAndClear() {
@@ -49,6 +53,7 @@ class LRUCacheTest {
         assertThat(cache.get("b")).isNull();
     }
 
+    /** Перевіряє відхилення нульової місткості та null-ключа. */
     @Test
     @DisplayName("Rejects zero capacity and null keys")
     void validatesInputs() {
